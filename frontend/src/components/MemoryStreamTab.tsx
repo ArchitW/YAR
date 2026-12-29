@@ -49,6 +49,7 @@ export default function MemoryStreamTab({
           isCompact
           icon={<Clock size={24} aria-hidden="true" />}
           title="No memories match filter"
+          description="Try a different memory type filter."
         />
       ) : (
         memories.map((mem) => (
@@ -69,12 +70,22 @@ export default function MemoryStreamTab({
                 <IconButton
                   label={`Delete memory ${mem.name}`}
                   icon={<Trash2 size={14} />}
-                  variant="destructive"
+                  variant="ghost"
                   size="sm"
+                  tooltip="Forget memory"
                   onClick={() => onDelete(mem.id)}
                 />
               </HStack>
-              <Text type="supporting">
+              <Text
+                type="supporting"
+                style={{
+                  whiteSpace: "pre-wrap",
+                  overflow: "hidden",
+                  display: "-webkit-box",
+                  WebkitLineClamp: 3,
+                  WebkitBoxOrient: "vertical",
+                }}
+              >
                 {mem.summary || mem.content}
               </Text>
               <HStack hAlign="between" vAlign="center" gap={2}>

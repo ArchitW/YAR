@@ -7,6 +7,7 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Card } from "@astryxdesign/core/Card";
+import { Divider } from "@astryxdesign/core/Divider";
 
 interface LivingDossierTabProps {
   entities: MemoryNodeItem[];
@@ -61,17 +62,15 @@ export default function LivingDossierTab({
                   <IconButton
                     label={`Delete ${entity.name}`}
                     icon={<Trash2 size={14} />}
-                    variant="destructive"
+                    variant="ghost"
                     size="sm"
-                    tooltip="Enforce Right-to-Forget"
+                    tooltip="Forget memory"
                     onClick={() => onDelete(entity.id)}
                   />
                 </HStack>
               </HStack>
-              <Text
-                type="supporting"
-                style={{ whiteSpace: "pre-wrap" }}
-              >
+              <Divider variant="subtle" />
+              <Text type="body" style={{ whiteSpace: "pre-wrap" }}>
                 {entity.content}
               </Text>
             </VStack>

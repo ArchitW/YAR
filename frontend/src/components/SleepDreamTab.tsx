@@ -12,7 +12,10 @@ import { Banner } from "@astryxdesign/core/Banner";
 interface SleepDreamTabProps {
   dreamStatus: DreamStatusData | null;
   isDreaming: boolean;
-  dreamResult: string | null;
+  dreamResult: {
+    type: "success" | "warning" | "error";
+    message: string;
+  } | null;
   onRunDreamCycle: () => void;
 }
 
@@ -83,8 +86,8 @@ export default function SleepDreamTab({
 
           {dreamResult && (
             <Banner
-              status="success"
-              title={dreamResult}
+              status={dreamResult.type}
+              title={dreamResult.message}
               container="card"
             />
           )}
