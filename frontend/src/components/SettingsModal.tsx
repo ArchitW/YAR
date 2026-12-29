@@ -1,28 +1,48 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
-  AlertCircle,
   AlertTriangle,
   Brain,
-  CheckCircle2,
   Cpu,
   Files,
   Globe,
   HardDrive,
-  Loader2,
   RefreshCw,
   Settings,
   Shield,
   Sparkles,
   Trash2,
-  X,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { ModelsStatus } from "./ModelSettingsPanel";
 import LLMProvidersPanel from "./LLMProvidersPanel";
 import DocumentList from "./DocumentList";
 import DocumentDropzone from "./DocumentDropzone";
 import { DocumentItem } from "../types";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import {
+  Layout,
+  LayoutContent,
+  LayoutPanel,
+} from "@astryxdesign/core/Layout";
+import { HStack } from "@astryxdesign/core/HStack";
+import { VStack } from "@astryxdesign/core/VStack";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Banner } from "@astryxdesign/core/Banner";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Switch } from "@astryxdesign/core/Switch";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Divider } from "@astryxdesign/core/Divider";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { Slider } from "@astryxdesign/core/Slider";
+import { Code } from "@astryxdesign/core/Code";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Spinner } from "@astryxdesign/core/Spinner";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 
 export type SettingsTab = "models" | "retrieval" | "memory" | "security" | "system" | "master";
 
@@ -116,63 +136,40 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/* ---------- Presentational primitives ---------- */
-
-const inputClass =
-  "w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-800 placeholder:text-slate-400 transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 focus-visible:border-blue-400";
-
-function Field({
-  label,
-  htmlFor,
-  hint,
+function SectionCard({
+  title,
+  description,
+  icon: Icon,
   children,
-  className,
+  footer,
 }: {
-  label: string;
-  htmlFor?: string;
-  hint?: React.ReactNode;
+  title: string;
+  description?: string;
+  icon?: any;
   children: React.ReactNode;
-  className?: string;
+  footer?: React.ReactNode;
 }) {
   return (
-    <div className={className}>
-      <label htmlFor={htmlFor} className="block text-xs font-medium text-slate-700 mb-1.5">
-        {label}
-      </label>
-      {children}
-      {hint && <p className="mt-1.5 text-[11px] leading-snug text-slate-500">{hint}</p>}
-    </div>
-  );
-}
-
-function Switch({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 focus-visible:ring-offset-2",
-        checked ? "bg-blue-600" : "bg-slate-300"
-      )}
-    >
-      <span
-        className={cn(
-          "inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform",
-          checked ? "translate-x-[18px]" : "translate-x-0.5"
+    <Card padding={4}>
+      <VStack gap={4}>
+        <HStack gap={2} vAlign="start">
+          {Icon && <Icon size={18} aria-hidden="true" />}
+          <VStack gap={0.5}>
+            <Heading level={3}>{title}</Heading>
+            {description && <Text type="supporting">{description}</Text>}
+          </VStack>
+        </HStack>
+        <VStack gap={4}>{children}</VStack>
+        {footer && (
+          <>
+            <Divider />
+            <HStack gap={2} hAlign="end" wrap="wrap">
+              {footer}
+            </HStack>
+          </>
         )}
-      />
-    </button>
+      </VStack>
+    </Card>
   );
 }
 
@@ -188,65 +185,30 @@ function ToggleRow({
   description: string;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 p-3.5 rounded-xl border border-slate-200 bg-white hover:border-slate-300 transition-colors">
-      <div className="min-w-0">
-        <div className="text-sm font-medium text-slate-800">{title}</div>
-        <div className="text-xs text-slate-500 mt-0.5 leading-snug">{description}</div>
-      </div>
-      <Switch checked={checked} onChange={onChange} label={title} />
-    </div>
+    <Switch
+      label={title}
+      description={description}
+      value={checked}
+      onChange={onChange}
+      labelPosition="start"
+      labelSpacing="spread"
+      width="100%"
+    />
   );
 }
 
-function SectionCard({
-  title,
-  description,
-  icon: Icon,
-  children,
-  footer,
-}: {
-  title: string;
-  description?: string;
-  icon?: any;
-  children: React.ReactNode;
-  footer?: React.ReactNode;
-}) {
+function StatCard({ label, value }: { label: string; value: number }) {
   return (
-    <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <header className="flex items-start gap-3 px-5 pt-5 pb-4">
-        {Icon && (
-          <span className="mt-0.5 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600 ring-1 ring-blue-100 shrink-0">
-            <Icon className="h-4 w-4" aria-hidden="true" />
-          </span>
-        )}
-        <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-          {description && <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{description}</p>}
-        </div>
-      </header>
-      <div className="px-5 pb-5 space-y-4">{children}</div>
-      {footer && (
-        <footer className="flex items-center justify-end gap-2 px-5 py-3.5 bg-slate-50/70 border-t border-slate-100">
-          {footer}
-        </footer>
-      )}
-    </section>
+    <Card variant="muted" padding={3}>
+      <VStack gap={0.5}>
+        <Text type="supporting">{label}</Text>
+        <Text type="large" weight="semibold" hasTabularNumbers>
+          {value}
+        </Text>
+      </VStack>
+    </Card>
   );
 }
-
-function StatCard({ label, value, tone }: { label: string; value: number; tone: string }) {
-  return (
-    <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60">
-      <div className="text-[11px] font-medium text-slate-500">{label}</div>
-      <div className={cn("text-xl font-semibold font-mono tabular-nums mt-1", tone)}>{value}</div>
-    </div>
-  );
-}
-
-const primaryBtn =
-  "inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none";
-const ghostBtn =
-  "inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none";
 
 export default function SettingsModal({
   isOpen,
@@ -503,800 +465,701 @@ export default function SettingsModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-100 flex items-stretch justify-center">
-      <div className="w-full h-full flex flex-col overflow-hidden bg-slate-50 border-x border-slate-200 shadow-xl">
-        {/* Header */}
-        <header className="h-16 px-5 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
-              <Settings className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900 leading-tight">Settings</h2>
-              <p className="text-[11px] text-slate-500 leading-tight">Configure YAR models, retrieval, and system</p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            aria-label="Close settings"
-            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </header>
-
-        {/* Body: Sidebar + Content */}
-        <div className="flex-1 flex min-h-0">
-          <nav
-            aria-label="Settings sections"
-            className="w-60 border-r border-slate-200 bg-white p-3 space-y-1 shrink-0 overflow-y-auto"
-          >
-            <div className="px-3 pt-1 pb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Configuration
-            </div>
-            {TABS.map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => {
-                    setActiveTab(tab.id);
-                    setFeedback(null);
-                  }}
-                  className={cn(
-                    "w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70",
-                    active
-                      ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200/70"
-                      : "text-slate-600 hover:bg-slate-100"
-                  )}
-                >
-                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-
-          <div className="flex-1 overflow-y-auto">
-            <div className="max-w-5xl mx-auto p-6 lg:p-8 space-y-6">
-              {loading && !systemInfo ? (
-                <div className="space-y-4" aria-busy="true" aria-live="polite">
-                  <div className="h-28 rounded-2xl bg-white border border-slate-200 animate-pulse" />
-                  <div className="h-40 rounded-2xl bg-white border border-slate-200 animate-pulse" />
-                  <span className="sr-only">Loading settings…</span>
-                </div>
-              ) : (
-                <>
-                  {/* TAB: MODELS */}
-                  {activeTab === "models" && (
-                    <div className="space-y-6">
-                      <LLMProvidersPanel
-                        apiBase={apiBase}
-                        modelsStatus={modelsStatus}
-                        onModelsUpdated={onModelsUpdated}
+    <>
+      <Dialog
+        isOpen={isOpen}
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
+        variant="fullscreen"
+        padding={0}
+        purpose="info"
+      >
+        <Layout
+          height="fill"
+          style={{ minHeight: "100dvh" }}
+          header={
+            <DialogHeader
+              title="Settings"
+              subtitle="Configure YAR models, retrieval, and system"
+              startContent={<Settings size={20} aria-hidden="true" />}
+              onOpenChange={(open) => {
+                if (!open) onClose();
+              }}
+            />
+          }
+          start={
+            <LayoutPanel
+              width={240}
+              padding={2}
+              hasDivider
+              isScrollable
+              role="navigation"
+              label="Settings sections"
+            >
+              <VStack gap={2}>
+                <Text type="supporting" weight="semibold">
+                  Configuration
+                </Text>
+                <List density="compact">
+                  {TABS.map((tab) => {
+                    const Icon = tab.icon;
+                    return (
+                      <ListItem
+                        key={tab.id}
+                        label={tab.label}
+                        startContent={<Icon size={16} aria-hidden="true" />}
+                        isSelected={activeTab === tab.id}
+                        onClick={() => {
+                          setActiveTab(tab.id);
+                          setFeedback(null);
+                        }}
                       />
+                    );
+                  })}
+                </List>
+              </VStack>
+            </LayoutPanel>
+          }
+          content={
+            <LayoutContent padding={4} isScrollable role="main">
+              <VStack gap={4} maxWidth={1120} width="100%">
+                {feedback && (
+                  <Banner
+                    status={feedback.type === "success" ? "success" : "error"}
+                    title={feedback.message}
+                    isDismissable
+                    dismissLabel="Dismiss notification"
+                    onDismiss={() => setFeedback(null)}
+                    container="card"
+                  />
+                )}
 
-                      <SectionCard
-                        icon={Cpu}
-                        title="Embedding & Reranker Models"
-                        description="Small, fast models by default. Changing the embedding model rebuilds the vector index — you'll need to reindex documents."
-                        footer={
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() =>
-                              handleSaveSettings(
-                                { embedding_model: embModel, reranker_model: rrModel },
-                                "Model settings saved. Reindex documents if you changed the embedding model."
-                              )
-                            }
-                            className={primaryBtn}
-                          >
-                            {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                            <span>Save Models</span>
-                          </button>
-                        }
-                      >
-                        <Field
-                          label="Embedding Model"
-                          htmlFor="emb-model"
-                          hint="384-dim small models are fast but English-only (512 tokens). Use bge-m3 for multilingual / 8k context."
-                        >
-                          <input
-                            id="emb-model"
-                            list="emb-presets"
-                            type="text"
-                            value={embModel}
-                            onChange={(e) => setEmbModel(e.target.value)}
-                            className={cn(inputClass, "font-mono")}
-                          />
-                          <datalist id="emb-presets">
-                            {[
-                              "BAAI/bge-small-en-v1.5",
-                              "BAAI/bge-m3",
-                              "Snowflake/snowflake-arctic-embed-xs",
-                              "sentence-transformers/all-MiniLM-L6-v2",
-                              "Alibaba-NLP/gte-multilingual-base",
-                            ].map((m) => (
-                              <option key={m} value={m} />
-                            ))}
-                          </datalist>
-                        </Field>
-                        <Field
-                          label="Reranker Model"
-                          htmlFor="rr-model"
-                          hint="Cross-encoder used to re-rank retrieved candidates. Smaller = faster."
-                        >
-                          <input
-                            id="rr-model"
-                            list="rr-presets"
-                            type="text"
-                            value={rrModel}
-                            onChange={(e) => setRrModel(e.target.value)}
-                            className={cn(inputClass, "font-mono")}
-                          />
-                          <datalist id="rr-presets">
-                            {[
-                              "cross-encoder/ettin-reranker-17m-v1",
-                              "cross-encoder/ms-marco-MiniLM-L-6-v2",
-                              "BAAI/bge-reranker-base",
-                              "jinaai/jina-reranker-v1-tiny-en",
-                              "Horizon-Labs/multilingual-reranker-small",
-                            ].map((m) => (
-                              <option key={m} value={m} />
-                            ))}
-                          </datalist>
-                        </Field>
-                      </SectionCard>
-
-                      <SectionCard
-                        icon={RefreshCw}
-                        title="Reindex Documents"
-                        description="Rebuild the vector index for every document. Required after changing the embedding model."
-                        footer={
-                          <button
-                            type="button"
-                            onClick={handleReindexAll}
-                            disabled={reindexing}
-                            className={primaryBtn}
-                          >
-                            {reindexing ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <RefreshCw className="w-3.5 h-3.5" />
-                            )}
-                            <span>{reindexing ? "Reindexing…" : "Reindex all"}</span>
-                          </button>
-                        }
-                      >
-                        {reindexProgress && (
-                          <div>
-                            <div className="flex justify-between text-[11px] text-slate-500 mb-1">
-                              <span>
-                                {reindexProgress.done} / {reindexProgress.total} documents
-                              </span>
-                              <span className="font-mono">
-                                {reindexProgress.total
-                                  ? Math.round((reindexProgress.done / reindexProgress.total) * 100)
-                                  : 0}
-                                %
-                              </span>
-                            </div>
-                            <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                              <div
-                                className="h-full bg-blue-600 transition-all"
-                                style={{
-                                  width: `${
-                                    reindexProgress.total
-                                      ? (reindexProgress.done / reindexProgress.total) * 100
-                                      : 0
-                                  }%`,
-                                }}
-                              />
-                            </div>
-                          </div>
-                        )}
-                        <p className="text-[11px] text-slate-500 leading-snug">
-                          Changing the embedding model downloads it (if not cached) on save, then reindex here.
-                        </p>
-                      </SectionCard>
-
-                      <SectionCard
-                        icon={Cpu}
-                        title="Local Ollama Autodiscovery"
-                        description="Probe a local Ollama daemon for installed models when no endpoint is active."
-                        footer={
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() =>
-                              handleSaveSettings(
-                                {
-                                  ollama_base_url: ollamaBaseUrl,
-                                  ollama_autodiscover: ollamaAutodiscover,
-                                  ollama_timeout: ollamaTimeout,
-                                },
-                                "Ollama autodiscovery settings saved."
-                              )
-                            }
-                            className={primaryBtn}
-                          >
-                            {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                            <span>Save Ollama Settings</span>
-                          </button>
-                        }
-                      >
-                        <ToggleRow
-                          checked={ollamaAutodiscover}
-                          onChange={setOllamaAutodiscover}
-                          title="Probe local Ollama daemon"
-                          description="Automatically discover installed models from the local daemon."
+                {loading && !systemInfo ? (
+                  <VStack gap={4} padding={8} hAlign="center" aria-busy="true" aria-live="polite">
+                    <Spinner size="md" />
+                    <Text type="supporting">Loading settings…</Text>
+                  </VStack>
+                ) : (
+                  <>
+                    {activeTab === "models" && (
+                      <VStack gap={6}>
+                        <LLMProvidersPanel
+                          apiBase={apiBase}
+                          modelsStatus={modelsStatus}
+                          onModelsUpdated={onModelsUpdated}
                         />
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          <Field label="Ollama Base URL" className="sm:col-span-2" htmlFor="ollama-url">
-                            <input
-                              id="ollama-url"
-                              type="url"
-                              value={ollamaBaseUrl}
-                              onChange={(e) => setOllamaBaseUrl(e.target.value)}
-                              placeholder="http://localhost:11434"
-                              className={cn(inputClass, "font-mono")}
+
+                        <SectionCard
+                          icon={Cpu}
+                          title="Embedding & Reranker Models"
+                          description="Small, fast models by default. Changing the embedding model rebuilds the vector index — you'll need to reindex documents."
+                          footer={
+                            <Button
+                              label="Save Models"
+                              variant="primary"
+                              isLoading={saving}
+                              onClick={() =>
+                                handleSaveSettings(
+                                  { embedding_model: embModel, reranker_model: rrModel },
+                                  "Model settings saved. Reindex documents if you changed the embedding model."
+                                )
+                              }
                             />
-                          </Field>
-                          <Field label="Timeout (s)" htmlFor="ollama-timeout">
-                            <input
-                              id="ollama-timeout"
-                              type="number"
-                              step="0.5"
-                              min={0.5}
-                              max={30}
-                              value={ollamaTimeout}
-                              onChange={(e) => setOllamaTimeout(Number(e.target.value))}
-                              className={cn(inputClass, "font-mono tabular-nums")}
-                            />
-                          </Field>
-                        </div>
-                      </SectionCard>
-                    </div>
-                  )}
-
-                  {/* TAB: MASTER KNOWLEDGE */}
-                  {activeTab === "master" && (
-                    <SectionCard
-                      icon={Files}
-                      title="Master Knowledge Base"
-                      description="Documents here are shared across every workspace."
-                    >
-                      <div className="p-4 rounded-xl border border-blue-100 bg-blue-50/50 flex items-start gap-3">
-                        <Files className="w-5 h-5 text-blue-600 shrink-0" aria-hidden="true" />
-                        <div className="text-xs text-slate-600">
-                          <div className="font-medium text-slate-800">{masterDocs.length} master document(s)</div>
-                          <div className="mt-0.5">
-                            Searchable from any workspace, in addition to that workspace’s own files. Upload below, or
-                            edit the extracted text of any document and reindex it.
-                          </div>
-                        </div>
-                      </div>
-
-                      {workspaceId != null && (
-                        <div>
-                          <h4 className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">
-                            Add to Master Knowledge
-                          </h4>
-                          <DocumentDropzone
-                            workspaceId={workspaceId}
-                            indexToMaster
-                            onUploadSuccess={loadMasterDocs}
-                          />
-                        </div>
-                      )}
-
-                      <DocumentList
-                        documents={masterDocs}
-                        isLoading={masterLoading}
-                        onRefresh={loadMasterDocs}
-                        workspaceName="Master Knowledge Base"
-                        onDelete={deleteMasterDoc}
-                        apiBase={apiBase}
-                        editable
-                      />
-                    </SectionCard>
-                  )}
-
-                  {/* TAB: RETRIEVAL */}
-                  {activeTab === "retrieval" && (
-                    <SectionCard
-                      icon={Globe}
-                      title="Retrieval & Agentic Web Search"
-                      description="Tune query rewriting, HyDE expansion, and automatic SearXNG fallback."
-                      footer={
-                        <button
-                          type="button"
-                          disabled={saving}
-                          onClick={() =>
-                            handleSaveSettings({
-                              query_rewrite_enabled: queryRewrite,
-                              hyde_enabled: hydeEnabled,
-                              web_search_enabled: webSearchEnabled,
-                              web_search_confidence_threshold: webThreshold,
-                              searxng_base_url: searxngUrl,
-                              rerank_enabled: rerankEnabled,
-                              rerank_top_k: rerankTopK,
-                            })
                           }
-                          className={primaryBtn}
                         >
-                          <span>Save Retrieval</span>
-                        </button>
-                      }
-                    >
-                      <div className="space-y-3">
-                        <ToggleRow
-                          checked={queryRewrite}
-                          onChange={setQueryRewrite}
-                          title="Conversational Query Rewriting"
-                          description="Resolves pronouns using the last 4 chat turns before vector search."
-                        />
-                        <ToggleRow
-                          checked={hydeEnabled}
-                          onChange={setHydeEnabled}
-                          title="HyDE (Hypothetical Document Embeddings)"
-                          description="Generates a synthetic passage to bridge vocabulary gaps (uses an extra LLM call)."
-                        />
-                        <ToggleRow
-                          checked={webSearchEnabled}
-                          onChange={setWebSearchEnabled}
-                          title="Autonomous Web Search Fallback"
-                          description="Queries SearXNG when local retrieval confidence falls below the threshold."
-                        />
-                        <ToggleRow
-                          checked={rerankEnabled}
-                          onChange={setRerankEnabled}
-                          title="Cross-Encoder Reranking"
-                          description="Re-rank retrieved candidates with the reranker model for higher precision (adds latency)."
-                        />
-                      </div>
+                          <TextInput
+                            label="Embedding Model"
+                            description="384-dim small models are fast but English-only (512 tokens). Use bge-m3 for multilingual / 8k context."
+                            value={embModel}
+                            onChange={setEmbModel}
+                            placeholder="BAAI/bge-small-en-v1.5"
+                          />
+                          <TextInput
+                            label="Reranker Model"
+                            description="Cross-encoder used to re-rank retrieved candidates. Smaller = faster."
+                            value={rrModel}
+                            onChange={setRrModel}
+                            placeholder="cross-encoder/ettin-reranker-17m-v1"
+                          />
+                        </SectionCard>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <Field label={`Web Fallback Threshold (${webThreshold.toFixed(2)})`}>
-                          <input
-                            type="range"
+                        <SectionCard
+                          icon={RefreshCw}
+                          title="Reindex Documents"
+                          description="Rebuild the vector index for every document. Required after changing the embedding model."
+                          footer={
+                            <Button
+                              label={reindexing ? "Reindexing…" : "Reindex all"}
+                              variant="primary"
+                              icon={<RefreshCw size={14} />}
+                              isLoading={reindexing}
+                              onClick={handleReindexAll}
+                            />
+                          }
+                        >
+                          {reindexProgress && (
+                            <ProgressBar
+                              label="Reindex progress"
+                              value={reindexProgress.done}
+                              max={reindexProgress.total || 1}
+                              hasValueLabel
+                            />
+                          )}
+                          <Text type="supporting">
+                            Changing the embedding model downloads it (if not cached) on save, then reindex here.
+                          </Text>
+                        </SectionCard>
+
+                        <SectionCard
+                          icon={Cpu}
+                          title="Local Ollama Autodiscovery"
+                          description="Probe a local Ollama daemon for installed models when no endpoint is active."
+                          footer={
+                            <Button
+                              label="Save Ollama Settings"
+                              variant="primary"
+                              isLoading={saving}
+                              onClick={() =>
+                                handleSaveSettings(
+                                  {
+                                    ollama_base_url: ollamaBaseUrl,
+                                    ollama_autodiscover: ollamaAutodiscover,
+                                    ollama_timeout: ollamaTimeout,
+                                  },
+                                  "Ollama autodiscovery settings saved."
+                                )
+                              }
+                            />
+                          }
+                        >
+                          <ToggleRow
+                            checked={ollamaAutodiscover}
+                            onChange={setOllamaAutodiscover}
+                            title="Probe local Ollama daemon"
+                            description="Automatically discover installed models from the local daemon."
+                          />
+                          <Grid columns={{ minWidth: 220, max: 3 }} gap={3}>
+                            <TextInput
+                              label="Ollama Base URL"
+                              value={ollamaBaseUrl}
+                              onChange={setOllamaBaseUrl}
+                              placeholder="http://localhost:11434"
+                              inputMode="url"
+                            />
+                            <TextInput
+                              label="Timeout (s)"
+                              value={String(ollamaTimeout)}
+                              onChange={(v) => setOllamaTimeout(Number(v))}
+                              inputMode="decimal"
+                            />
+                          </Grid>
+                        </SectionCard>
+                      </VStack>
+                    )}
+
+                    {activeTab === "master" && (
+                      <SectionCard
+                        icon={Files}
+                        title="Master Knowledge Base"
+                        description="Documents here are shared across every workspace."
+                      >
+                        <Card variant="muted" padding={3}>
+                          <HStack gap={2} vAlign="start">
+                            <Files size={18} aria-hidden="true" />
+                            <VStack gap={0.5}>
+                              <Text type="body" weight="semibold">
+                                {masterDocs.length} master document(s)
+                              </Text>
+                              <Text type="supporting">
+                                Searchable from any workspace, in addition to that workspace’s own files. Upload below, or edit the extracted text of any document and reindex it.
+                              </Text>
+                            </VStack>
+                          </HStack>
+                        </Card>
+
+                        {workspaceId != null && (
+                          <VStack gap={2}>
+                            <Text type="supporting" weight="semibold">
+                              Add to Master Knowledge
+                            </Text>
+                            <DocumentDropzone
+                              workspaceId={workspaceId}
+                              indexToMaster
+                              onUploadSuccess={loadMasterDocs}
+                            />
+                          </VStack>
+                        )}
+
+                        <DocumentList
+                          documents={masterDocs}
+                          isLoading={masterLoading}
+                          onRefresh={loadMasterDocs}
+                          workspaceName="Master Knowledge Base"
+                          onDelete={deleteMasterDoc}
+                          apiBase={apiBase}
+                          editable
+                        />
+                      </SectionCard>
+                    )}
+
+                    {activeTab === "retrieval" && (
+                      <SectionCard
+                        icon={Globe}
+                        title="Retrieval & Agentic Web Search"
+                        description="Tune query rewriting, HyDE expansion, and automatic SearXNG fallback."
+                        footer={
+                          <Button
+                            label="Save Retrieval"
+                            variant="primary"
+                            isLoading={saving}
+                            onClick={() =>
+                              handleSaveSettings({
+                                query_rewrite_enabled: queryRewrite,
+                                hyde_enabled: hydeEnabled,
+                                web_search_enabled: webSearchEnabled,
+                                web_search_confidence_threshold: webThreshold,
+                                searxng_base_url: searxngUrl,
+                                rerank_enabled: rerankEnabled,
+                                rerank_top_k: rerankTopK,
+                              })
+                            }
+                          />
+                        }
+                      >
+                        <VStack gap={2}>
+                          <ToggleRow
+                            checked={queryRewrite}
+                            onChange={setQueryRewrite}
+                            title="Conversational Query Rewriting"
+                            description="Resolves pronouns using the last 4 chat turns before vector search."
+                          />
+                          <ToggleRow
+                            checked={hydeEnabled}
+                            onChange={setHydeEnabled}
+                            title="HyDE (Hypothetical Document Embeddings)"
+                            description="Generates a synthetic passage to bridge vocabulary gaps (uses an extra LLM call)."
+                          />
+                          <ToggleRow
+                            checked={webSearchEnabled}
+                            onChange={setWebSearchEnabled}
+                            title="Autonomous Web Search Fallback"
+                            description="Queries SearXNG when local retrieval confidence falls below the threshold."
+                          />
+                          <ToggleRow
+                            checked={rerankEnabled}
+                            onChange={setRerankEnabled}
+                            title="Cross-Encoder Reranking"
+                            description="Re-rank retrieved candidates with the reranker model for higher precision (adds latency)."
+                          />
+                        </VStack>
+
+                        <Grid columns={{ minWidth: 260, max: 2 }} gap={4}>
+                          <Slider
+                            label={`Web Fallback Threshold (${webThreshold.toFixed(2)})`}
+                            value={webThreshold}
                             min={0}
                             max={1}
                             step={0.05}
-                            value={webThreshold}
-                            onChange={(e) => setWebThreshold(Number(e.target.value))}
-                            className="w-full accent-blue-600"
+                            formatValue={(v) => v.toFixed(2)}
+                            valueDisplay="text"
+                            onChange={(v: number | [number, number]) =>
+                              setWebThreshold(Array.isArray(v) ? v[0] : v)
+                            }
                           />
-                        </Field>
-                        <Field label="SearXNG Base URL" htmlFor="settings-searxng">
-                          <input
-                            id="settings-searxng"
-                            type="url"
+                          <TextInput
+                            label="SearXNG Base URL"
                             value={searxngUrl}
-                            onChange={(e) => setSearxngUrl(e.target.value)}
-                            className={cn(inputClass, "font-mono")}
+                            onChange={setSearxngUrl}
+                            inputMode="url"
                           />
-                        </Field>
-                        <Field label="Rerank Top-K (candidates)" htmlFor="settings-rerank-topk">
-                          <input
-                            id="settings-rerank-topk"
-                            type="number"
-                            min={1}
-                            max={100}
-                            value={rerankTopK}
-                            onChange={(e) => setRerankTopK(Number(e.target.value))}
-                            className={cn(inputClass, "font-mono tabular-nums")}
+                          <TextInput
+                            label="Rerank Top-K (candidates)"
+                            value={String(rerankTopK)}
+                            onChange={(v) => setRerankTopK(Number(v))}
+                            inputMode="numeric"
                           />
-                        </Field>
-                      </div>
+                        </Grid>
 
-                      {connectors.length > 0 && (
-                        <div className="pt-4 border-t border-slate-100 space-y-2">
-                          <h4 className="text-xs font-semibold text-slate-700">Workspace Web Connectors</h4>
-                          <div className="space-y-1.5">
-                            {connectors.map((c) => (
-                              <div
-                                key={c.id}
-                                className="flex items-center justify-between gap-3 p-3 rounded-lg border border-slate-200 bg-white"
-                              >
-                                <div className="min-w-0">
-                                  <div className="text-sm font-medium text-slate-800 truncate">{c.name}</div>
-                                  <div className="text-[11px] text-slate-500 font-mono truncate">{c.query}</div>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => handleSyncConnector(c.id)}
-                                  disabled={syncingId === c.id}
-                                  className={ghostBtn}
-                                >
-                                  {syncingId === c.id ? (
-                                    <Loader2 className="w-3 h-3 animate-spin" />
-                                  ) : (
-                                    <RefreshCw className="w-3 h-3" />
-                                  )}
-                                  <span>Sync</span>
-                                </button>
-                              </div>
-                            ))}
-                        </div>
-                      </div>
-                      )}
-                        </SectionCard>
-                      )}
-
-                  {/* TAB: MEMORY */}
-                  {activeTab === "memory" && (
-                    <SectionCard
-                      icon={Brain}
-                      title="Cognitive Memory & Sleep Consolidation"
-                      description="Inspect episodic/entity graph health and run NREM pruning + REM associative dreaming."
-                    >
-                      {dreamStatus ? (
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                          <StatCard label="Total Memories" value={dreamStatus.total_memories} tone="text-slate-800" />
-                          <StatCard label="Active Nodes" value={dreamStatus.active_nodes} tone="text-emerald-700" />
-                          <StatCard label="Pruned Nodes" value={dreamStatus.invalidated_nodes} tone="text-slate-600" />
-                          <StatCard label="Graph Edges" value={dreamStatus.total_edges} tone="text-blue-700" />
-                        </div>
-                      ) : (
-                        <p className="text-xs text-slate-500">Select a workspace to view memory metrics.</p>
-                      )}
-
-                      <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-4">
-                        <div className="min-w-0">
-                          <div className="text-sm font-semibold text-slate-800">On-Demand Sleep Cycle (NREM + REM)</div>
-                          <div className="text-xs text-slate-500 mt-0.5 leading-snug">
-                            Deduplicates noisy memories, resolves contradictions, and synthesizes cross-document dream
-                            insights.
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleTriggerDream}
-                          disabled={dreaming || !workspaceId}
-                          className={cn(primaryBtn, "shrink-0")}
-                        >
-                          {dreaming ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                          <span>Run Dream Cycle</span>
-                        </button>
-                      </div>
-                    </SectionCard>
-                  )}
-
-                  {/* TAB: SECURITY */}
-                  {activeTab === "security" && (
-                    <SectionCard
-                      icon={Shield}
-                      title="Authentication & Audit Trail"
-                      description="Configure JWT authentication and review recent system audit events."
-                    >
-                      <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-3">
-                        <div className="flex items-center justify-between gap-4">
-                          <div className="min-w-0">
-                            <div className="text-sm font-medium text-slate-800">Require JWT Authentication</div>
-                            <div className="text-xs text-slate-500 mt-0.5">
-                              <code className="font-mono">AUTH_ENABLED</code> gate for all protected routes.
-                            </div>
-                          </div>
-                          <Switch checked={authEnabled} onChange={setAuthEnabled} label="Require JWT Authentication" />
-                        </div>
-
-                        <div className="flex items-center gap-2 text-xs text-slate-600">
-                          <span>JWT Secret:</span>
-                          <span
-                            className={cn(
-                              "px-2 py-0.5 rounded font-mono text-[11px]",
-                              hasJwtSecret ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
-                            )}
-                          >
-                            {hasJwtSecret ? "Configured" : "Not set"}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <input
-                            type="password"
-                            value={newJwtSecret}
-                            onChange={(e) => setNewJwtSecret(e.target.value)}
-                            placeholder="Set new JWT secret (leave blank to keep)"
-                            className={cn(inputClass, "flex-1 min-w-[12rem] font-mono")}
-                          />
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() => handleSaveSettings({ generate_jwt_secret: true }, "Generated and saved new JWT secret.")}
-                            className={ghostBtn}
-                          >
-                            Generate Secret
-                          </button>
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() =>
-                              handleSaveSettings({
-                                auth_enabled: authEnabled,
-                                jwt_secret: newJwtSecret || undefined,
-                              })
-                            }
-                            className={primaryBtn}
-                          >
-                            Save Auth
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="space-y-2">
-                        <h4 className="text-xs font-semibold text-slate-700">Recent Audit Log (Last 15)</h4>
-                        <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
-                          <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 text-[11px]">
-                            {auditLogs.length === 0 ? (
-                              <div className="p-6 text-center text-slate-400">No audit events recorded yet.</div>
-                            ) : (
-                              auditLogs.map((log) => (
-                                <div
-                                  key={log.id}
-                                  className="p-3 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
-                                >
-                                  <div className="min-w-0">
-                                    <div className="font-medium text-slate-800 truncate">{log.summary}</div>
-                                    <div className="text-slate-400 font-mono truncate">
-                                      {log.event_type} · trace:{log.trace_id.slice(0, 8)}
-                                    </div>
-                                  </div>
-                                  <span
-                                    className={cn(
-                                      "px-1.5 py-0.5 rounded font-mono shrink-0",
-                                      log.status === "success"
-                                        ? "bg-emerald-50 text-emerald-700"
-                                        : "bg-rose-50 text-rose-700"
-                                    )}
-                                  >
-                                    {log.status}
-                                  </span>
-                                </div>
-                              ))
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </SectionCard>
-                  )}
-
-                  {/* TAB: SYSTEM */}
-                  {activeTab === "system" && (
-                    <>
-                      {systemInfo && (
-                        <SectionCard
-                          icon={HardDrive}
-                          title="System Health, Compute & Storage"
-                          description="Live runtime diagnostics for compute device, databases, and uploaded files."
-                        >
-                      {health && (
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          {Object.entries(health.services).map(([svc, state]) => {
-                            const ok = state === "ok";
-                            return (
-                              <div key={svc} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/60">
-                                <div className="flex items-center justify-between">
-                                  <span className="text-xs font-medium text-slate-700 capitalize">{svc}</span>
-                                  <span
-                                    className={cn(
-                                      "px-2 py-0.5 rounded text-[10px] font-mono",
-                                      ok ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
-                                    )}
-                                  >
-                                    {ok ? "OK" : "OFFLINE"}
-                                  </span>
-                                </div>
-                                {!ok && (
-                                  <div className="text-[11px] text-slate-500 mt-1 truncate" title={state}>
-                                    {state}
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 text-xs bg-white">
-                        <div className="p-3 flex items-center justify-between">
-                          <span className="text-slate-500 flex items-center gap-1.5">
-                            <Activity className="w-3.5 h-3.5" aria-hidden="true" /> Compute Device
-                          </span>
-                          <span className="font-mono text-slate-800">
-                            {systemInfo.compute_device.toUpperCase()}
-                            {systemInfo.gpu_name ? ` (${systemInfo.gpu_name})` : ""}
-                          </span>
-                        </div>
-                        <div className="p-3 flex items-center justify-between gap-4">
-                          <span className="text-slate-500 shrink-0">Embedding / Reranker</span>
-                          <span className="font-mono text-slate-800 truncate text-right">
-                            {systemInfo.embedding_model} · {systemInfo.reranker_model}
-                          </span>
-                        </div>
-                        <div className="p-3 flex items-center justify-between">
-                          <span className="text-slate-500">Database</span>
-                          <span className="font-mono text-slate-800 uppercase">{systemInfo.database_type}</span>
-                        </div>
-                        <div className="p-3 flex items-center justify-between gap-4">
-                          <span className="text-slate-500 shrink-0">Qdrant ({systemInfo.qdrant_mode})</span>
-                          <span className="font-mono text-slate-800 truncate">{systemInfo.qdrant_location}</span>
-                        </div>
-                        <div className="p-3 flex items-center justify-between gap-4">
-                          <span className="text-slate-500 shrink-0">
-                            Uploads ({systemInfo.upload_file_count} files · {formatBytes(systemInfo.upload_total_bytes)})
-                          </span>
-                          <span className="font-mono text-slate-800 truncate">{systemInfo.upload_dir}</span>
-                        </div>
-                      </div>
-                    </SectionCard>
-                  )}
-                      <SectionCard
-                        icon={Settings}
-                        title="Advanced"
-                        description="Low-level runtime toggles. Changes apply immediately (HF offline applies on next model load)."
-                        footer={
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() =>
-                              handleSaveSettings(
-                                {
-                                  hf_offline: hfOffline,
-                                  async_ingest: asyncIngest,
-                                  router_enabled: routerEnabled,
-                                  router_base_url: routerBaseUrl,
-                                  router_model: routerModel,
-                                  router_timeout: routerTimeout,
-                                },
-                                "Advanced settings saved."
-                              )
-                            }
-                            className={primaryBtn}
-                          >
-                            {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                            <span>Save Advanced</span>
-                          </button>
-                        }
-                      >
-                        <div className="space-y-3">
-                          <ToggleRow
-                            checked={hfOffline}
-                            onChange={setHfOffline}
-                            title="Hugging Face offline mode"
-                            description="Load embedding/reranker models from the local cache without contacting the hub."
-                          />
-                          <ToggleRow
-                            checked={asyncIngest}
-                            onChange={setAsyncIngest}
-                            title="Asynchronous document ingestion"
-                            description="Index uploads in the background instead of blocking the request."
-                          />
-                        </div>
-                        <div className="pt-4 border-t border-slate-100 space-y-3">
-                          <ToggleRow
-                            checked={routerEnabled}
-                            onChange={setRouterEnabled}
-                            title="Decision router"
-                            description="Classify queries with a small local router model before retrieval."
-                          />
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <Field label="Router Base URL" htmlFor="router-url">
-                              <input
-                                id="router-url"
-                                type="url"
-                                value={routerBaseUrl}
-                                onChange={(e) => setRouterBaseUrl(e.target.value)}
-                                className={cn(inputClass, "font-mono")}
-                              />
-                            </Field>
-                            <Field label="Router Model" htmlFor="router-model">
-                              <input
-                                id="router-model"
-                                type="text"
-                                value={routerModel}
-                                onChange={(e) => setRouterModel(e.target.value)}
-                                className={cn(inputClass, "font-mono")}
-                              />
-                            </Field>
-                            <Field label="Router Timeout (s)" htmlFor="router-timeout">
-                              <input
-                                id="router-timeout"
-                                type="number"
-                                step="0.5"
-                                min={0.5}
-                                max={60}
-                                value={routerTimeout}
-                                onChange={(e) => setRouterTimeout(Number(e.target.value))}
-                                className={cn(inputClass, "font-mono tabular-nums")}
-                              />
-                            </Field>
-                          </div>
-                        </div>
+                        {connectors.length > 0 && (
+                          <>
+                            <Divider />
+                            <VStack gap={2}>
+                              <Heading level={4}>Workspace Web Connectors</Heading>
+                              <List density="compact" hasDividers>
+                                {connectors.map((c) => (
+                                  <ListItem
+                                    key={c.id}
+                                    label={c.name}
+                                    description={<Code>{c.query}</Code>}
+                                    endContent={
+                                      <Button
+                                        label="Sync"
+                                        variant="secondary"
+                                        size="sm"
+                                        icon={<RefreshCw size={12} />}
+                                        isLoading={syncingId === c.id}
+                                        onClick={() => handleSyncConnector(c.id)}
+                                      />
+                                    }
+                                  />
+                                ))}
+                              </List>
+                            </VStack>
+                          </>
+                        )}
                       </SectionCard>
-                      <SectionCard
-                        icon={AlertTriangle}
-                        title="Danger zone"
-                    description="Permanently wipe all workspaces, documents, chats, memory, vectors, and uploaded files."
-                    footer={
-                      confirmReset ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmReset(false)}
-                            disabled={resetting}
-                            className={ghostBtn}
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleResetEverything}
-                            disabled={resetting}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50"
-                          >
-                            {resetting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                            <span>Yes, wipe everything</span>
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmReset(true)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg border border-rose-200 bg-white text-rose-700 hover:bg-rose-50"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Reset everything</span>
-                        </button>
-                      )
-                    }
-                  >
-                    <div className="p-3 rounded-xl border border-rose-200 bg-rose-50/50 text-[11px] text-rose-700 leading-snug">
-                      This cannot be undone. The app will reload and you’ll need to re-add LLM endpoints and re-upload
-                      documents.
-                    </div>
-                  </SectionCard>
-                </>
-              )}
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+                    )}
 
-      {/* Toast feedback */}
-      {feedback && (
-        <div
-          role={feedback.type === "error" ? "alert" : "status"}
-          aria-live={feedback.type === "error" ? "assertive" : "polite"}
-          className={cn(
-            "fixed bottom-6 right-6 z-[60] max-w-sm flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs shadow-lg animate-in slide-in-from-bottom-2",
-            feedback.type === "success"
-              ? "bg-white text-emerald-800 border-emerald-200"
-              : "bg-white text-rose-800 border-rose-200"
-          )}
-        >
-          {feedback.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" aria-hidden="true" />
-          ) : (
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" aria-hidden="true" />
-          )}
-          <span className="break-words leading-snug">{feedback.message}</span>
-          <button
-            onClick={() => setFeedback(null)}
-            aria-label="Dismiss notification"
-            className="ml-1 text-slate-400 hover:text-slate-600"
-          >
-            <X className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      )}
-    </div>
+                    {activeTab === "memory" && (
+                      <SectionCard
+                        icon={Brain}
+                        title="Cognitive Memory & Sleep Consolidation"
+                        description="Inspect episodic/entity graph health and run NREM pruning + REM associative dreaming."
+                      >
+                        {dreamStatus ? (
+                          <Grid columns={{ minWidth: 140, max: 4 }} gap={3}>
+                            <StatCard label="Total Memories" value={dreamStatus.total_memories} />
+                            <StatCard label="Active Nodes" value={dreamStatus.active_nodes} />
+                            <StatCard label="Pruned Nodes" value={dreamStatus.invalidated_nodes} />
+                            <StatCard label="Graph Edges" value={dreamStatus.total_edges} />
+                          </Grid>
+                        ) : (
+                          <Text type="supporting">
+                            Select a workspace to view memory metrics.
+                          </Text>
+                        )}
+
+                        <Card variant="muted" padding={4}>
+                          <HStack hAlign="between" vAlign="center" gap={4} wrap="wrap">
+                            <VStack gap={0.5}>
+                              <Text type="body" weight="semibold">
+                                On-Demand Sleep Cycle (NREM + REM)
+                              </Text>
+                              <Text type="supporting">
+                                Deduplicates noisy memories, resolves contradictions, and synthesizes cross-document dream insights.
+                              </Text>
+                            </VStack>
+                            <Button
+                              label="Run Dream Cycle"
+                              variant="primary"
+                              icon={<Sparkles size={14} />}
+                              isLoading={dreaming}
+                              isDisabled={!workspaceId}
+                              onClick={handleTriggerDream}
+                            />
+                          </HStack>
+                        </Card>
+                      </SectionCard>
+                    )}
+
+                    {activeTab === "security" && (
+                      <SectionCard
+                        icon={Shield}
+                        title="Authentication & Audit Trail"
+                        description="Configure JWT authentication and review recent system audit events."
+                      >
+                        <Card padding={4}>
+                          <VStack gap={4}>
+                            <Switch
+                              label="Require JWT Authentication"
+                              description="AUTH_ENABLED gate for all protected routes."
+                              value={authEnabled}
+                              onChange={setAuthEnabled}
+                              labelPosition="start"
+                              labelSpacing="spread"
+                              width="100%"
+                            />
+
+                            <HStack gap={2} vAlign="center">
+                              <Text type="body">JWT Secret:</Text>
+                              <Badge
+                                label={hasJwtSecret ? "Configured" : "Not set"}
+                                variant={hasJwtSecret ? "success" : "warning"}
+                              />
+                            </HStack>
+
+                            <VStack gap={2}>
+                              <TextInput
+                                label="New JWT secret"
+                                type="password"
+                                value={newJwtSecret}
+                                onChange={setNewJwtSecret}
+                                placeholder="Set new JWT secret (leave blank to keep)"
+                              />
+                              <HStack gap={2} wrap="wrap">
+                                <Button
+                                  label="Generate Secret"
+                                  variant="secondary"
+                                  isDisabled={saving}
+                                  onClick={() =>
+                                    handleSaveSettings(
+                                      { generate_jwt_secret: true },
+                                      "Generated and saved new JWT secret."
+                                    )
+                                  }
+                                />
+                                <Button
+                                  label="Save Auth"
+                                  variant="primary"
+                                  isDisabled={saving}
+                                  onClick={() =>
+                                    handleSaveSettings({
+                                      auth_enabled: authEnabled,
+                                      jwt_secret: newJwtSecret || undefined,
+                                    })
+                                  }
+                                />
+                              </HStack>
+                            </VStack>
+                          </VStack>
+                        </Card>
+
+                        <VStack gap={2}>
+                          <Heading level={4}>Recent Audit Log (Last 15)</Heading>
+                          {auditLogs.length === 0 ? (
+                            <Text type="supporting">
+                              No audit events recorded yet.
+                            </Text>
+                          ) : (
+                            <List density="compact" hasDividers>
+                              {auditLogs.map((log) => (
+                                <ListItem
+                                  key={log.id}
+                                  label={log.summary}
+                                  description={`${log.event_type} · trace:${log.trace_id.slice(0, 8)}`}
+                                  endContent={
+                                    <Badge
+                                      label={log.status}
+                                      variant={
+                                        log.status === "success"
+                                          ? "success"
+                                          : "error"
+                                      }
+                                    />
+                                  }
+                                />
+                              ))}
+                            </List>
+                          )}
+                        </VStack>
+                      </SectionCard>
+                    )}
+
+                    {activeTab === "system" && (
+                      <VStack gap={6}>
+                        {systemInfo && (
+                          <SectionCard
+                            icon={HardDrive}
+                            title="System Health, Compute & Storage"
+                            description="Live runtime diagnostics for compute device, databases, and uploaded files."
+                          >
+                            {health && (
+                              <Grid columns={{ minWidth: 180, max: 3 }} gap={3}>
+                                {Object.entries(health.services).map(
+                                  ([svc, state]) => {
+                                    const ok = state === "ok";
+                                    return (
+                                      <Card
+                                        key={svc}
+                                        variant="muted"
+                                        padding={3}
+                                      >
+                                        <VStack gap={1}>
+                                          <HStack
+                                            hAlign="between"
+                                            vAlign="center"
+                                            gap={2}
+                                          >
+                                            <Text
+                                              type="body"
+                                              weight="medium"
+                                              style={{
+                                                textTransform: "capitalize",
+                                              }}
+                                            >
+                                              {svc}
+                                            </Text>
+                                            <Badge
+                                              label={ok ? "OK" : "OFFLINE"}
+                                              variant={
+                                                ok ? "success" : "warning"
+                                              }
+                                            />
+                                          </HStack>
+                                          {!ok && (
+                                            <Text type="supporting">
+                                              {state}
+                                            </Text>
+                                          )}
+                                        </VStack>
+                                      </Card>
+                                    );
+                                  }
+                                )}
+                              </Grid>
+                            )}
+
+                            <List density="compact" hasDividers>
+                              <ListItem
+                                label="Compute Device"
+                                startContent={
+                                  <Activity size={14} aria-hidden="true" />
+                                }
+                                endContent={
+                                  <Code>
+                                    {systemInfo.compute_device.toUpperCase()}
+                                    {systemInfo.gpu_name
+                                      ? ` (${systemInfo.gpu_name})`
+                                      : ""}
+                                  </Code>
+                                }
+                              />
+                              <ListItem
+                                label="Embedding / Reranker"
+                                endContent={
+                                  <Code>
+                                    {systemInfo.embedding_model} ·{" "}
+                                    {systemInfo.reranker_model}
+                                  </Code>
+                                }
+                              />
+                              <ListItem
+                                label="Database"
+                                endContent={
+                                  <Code>
+                                    {systemInfo.database_type.toUpperCase()}
+                                  </Code>
+                                }
+                              />
+                              <ListItem
+                                label={`Qdrant (${systemInfo.qdrant_mode})`}
+                                endContent={
+                                  <Code>{systemInfo.qdrant_location}</Code>
+                                }
+                              />
+                              <ListItem
+                                label={`Uploads (${systemInfo.upload_file_count} files · ${formatBytes(systemInfo.upload_total_bytes)})`}
+                                endContent={
+                                  <Code>{systemInfo.upload_dir}</Code>
+                                }
+                              />
+                            </List>
+                          </SectionCard>
+                        )}
+
+                        <SectionCard
+                          icon={Settings}
+                          title="Advanced"
+                          description="Low-level runtime toggles. Changes apply immediately (HF offline applies on next model load)."
+                          footer={
+                            <Button
+                              label="Save Advanced"
+                              variant="primary"
+                              isLoading={saving}
+                              onClick={() =>
+                                handleSaveSettings(
+                                  {
+                                    hf_offline: hfOffline,
+                                    async_ingest: asyncIngest,
+                                    router_enabled: routerEnabled,
+                                    router_base_url: routerBaseUrl,
+                                    router_model: routerModel,
+                                    router_timeout: routerTimeout,
+                                  },
+                                  "Advanced settings saved."
+                                )
+                              }
+                            />
+                          }
+                        >
+                          <VStack gap={2}>
+                            <ToggleRow
+                              checked={hfOffline}
+                              onChange={setHfOffline}
+                              title="Hugging Face offline mode"
+                              description="Load embedding/reranker models from the local cache without contacting the hub."
+                            />
+                            <ToggleRow
+                              checked={asyncIngest}
+                              onChange={setAsyncIngest}
+                              title="Asynchronous document ingestion"
+                              description="Index uploads in the background instead of blocking the request."
+                            />
+                          </VStack>
+                          <Divider />
+                          <VStack gap={3}>
+                            <ToggleRow
+                              checked={routerEnabled}
+                              onChange={setRouterEnabled}
+                              title="Decision router"
+                              description="Classify queries with a small local router model before retrieval."
+                            />
+                            <Grid columns={{ minWidth: 220, max: 2 }} gap={3}>
+                              <TextInput
+                                label="Router Base URL"
+                                value={routerBaseUrl}
+                                onChange={setRouterBaseUrl}
+                                inputMode="url"
+                              />
+                              <TextInput
+                                label="Router Model"
+                                value={routerModel}
+                                onChange={setRouterModel}
+                              />
+                              <TextInput
+                                label="Router Timeout (s)"
+                                value={String(routerTimeout)}
+                                onChange={(v) =>
+                                  setRouterTimeout(Number(v))
+                                }
+                                inputMode="decimal"
+                              />
+                            </Grid>
+                          </VStack>
+                        </SectionCard>
+
+                        <SectionCard
+                          icon={AlertTriangle}
+                          title="Danger zone"
+                          description="Permanently wipe all workspaces, documents, chats, memory, vectors, and uploaded files."
+                          footer={
+                            <Button
+                              label="Reset everything"
+                              variant="secondary"
+                              icon={<Trash2 size={14} />}
+                              onClick={() => setConfirmReset(true)}
+                            />
+                          }
+                        >
+                          <Banner
+                            status="warning"
+                            title="This cannot be undone."
+                            description="The app will reload and you’ll need to re-add LLM endpoints and re-upload documents."
+                            container="card"
+                          />
+                        </SectionCard>
+                      </VStack>
+                    )}
+                  </>
+                )}
+              </VStack>
+            </LayoutContent>
+          }
+        />
+      </Dialog>
+
+      <AlertDialog
+        isOpen={confirmReset}
+        onOpenChange={setConfirmReset}
+        title="Reset everything?"
+        description="Permanently wipe all workspaces, documents, chats, memory, vectors, and uploaded files. This cannot be undone."
+        actionLabel="Yes, wipe everything"
+        actionVariant="destructive"
+        cancelLabel="Cancel"
+        isActionLoading={resetting}
+        onAction={handleResetEverything}
+      />
+    </>
   );
 }
