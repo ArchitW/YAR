@@ -792,8 +792,14 @@ export default function App() {
                 <AstryxButton
                   label="New chat"
                   icon={<Plus size={16} />}
-                  variant="secondary"
+                  variant="primary"
                   width="100%"
+                  isDisabled={!activeWorkspace}
+                  tooltip={
+                    activeWorkspace
+                      ? "Start a new conversation in this workspace"
+                      : "Create a workspace first"
+                  }
                   onClick={handleNewChat}
                 />
               </VStack>
@@ -868,10 +874,26 @@ export default function App() {
               </VStack>
             }
           >
-            <SideNavSection title="Chats" isHeaderHidden>
+            <SideNavSection title="Chats">
               {chats.length === 0 ? (
                 <VStack padding={2}>
-                  <Text type="supporting">No chats yet.</Text>
+                  <EmptyState
+                    isCompact
+                    headingLevel={3}
+                    icon={<MessageSquare size={22} aria-hidden="true" />}
+                    title="No chats yet"
+                    description="Start a new chat to ask questions about this workspace."
+                    actions={
+                      <AstryxButton
+                        label="New chat"
+                        size="sm"
+                        variant="secondary"
+                        icon={<Plus size={14} />}
+                        isDisabled={!activeWorkspace}
+                        onClick={handleNewChat}
+                      />
+                    }
+                  />
                 </VStack>
               ) : (
                 chats.map((c) => (
@@ -893,7 +915,12 @@ export default function App() {
         topNav={
           <TopNav
             label="Main"
-            heading={<TopNavHeading heading={activeChat?.title || "New chat"} />}
+            heading={
+              <TopNavHeading
+                superheading={activeWorkspace?.name || undefined}
+                heading={activeChat?.title || "New chat"}
+              />
+            }
             endContent={
               <HStack gap={1} vAlign="center">
                 <AstryxButton
@@ -901,7 +928,12 @@ export default function App() {
                   icon={<Files size={14} />}
                   size="sm"
                   variant={activeChat?.use_local_knowledge ? "secondary" : "ghost"}
-                  tooltip="Ground answers in this workspace's documents"
+                  isDisabled={!activeChat}
+                  tooltip={
+                    activeChat?.use_local_knowledge
+                      ? "Local KB is on — answers are grounded in workspace documents. Click to turn off."
+                      : "Ground answers in this workspace's documents"
+                  }
                   onClick={() =>
                     updateActiveChat({
                       use_local_knowledge: !activeChat?.use_local_knowledge,
@@ -913,7 +945,12 @@ export default function App() {
                   icon={<Brain size={14} />}
                   size="sm"
                   variant={activeChat?.save_to_memory ? "secondary" : "ghost"}
-                  tooltip="Save this conversation to cognitive memory"
+                  isDisabled={!activeChat}
+                  tooltip={
+                    activeChat?.save_to_memory
+                      ? "Memory is on — this conversation is saved to cognitive memory. Click to turn off."
+                      : "Save this conversation to cognitive memory"
+                  }
                   onClick={() =>
                     updateActiveChat({ save_to_memory: !activeChat?.save_to_memory })
                   }
@@ -929,6 +966,7 @@ export default function App() {
                     icon: <Settings size={14} />,
                     variant: "secondary",
                     size: "sm",
+                    tooltip: "Active model — switch endpoint or manage providers",
                   }}
                   items={modelMenuItems}
                 />
@@ -948,19 +986,20 @@ export default function App() {
               onSubmit={(value) => send(value)}
               placeholder={
                 !activeWorkspace
-                  ? "Ask a question..."
-                  : activeChat?.use_local_knowledge
+                  ? "Create a workspace to get started..."
+                  : !activeChat
+                  ? "Start a new chat to begin..."
+                  : activeChat.use_local_knowledge
                   ? `Ask in "${activeChat.title || "chat"}"...`
                   : "Chat freely (Local KB off)..."
               }
               isDisabled={loading || !activeWorkspace || !activeChat}
               headerActions={
-                <AstryxButton
+                <IconButton
                   label="Upload documents"
                   icon={<Paperclip size={16} />}
                   variant="ghost"
                   size="sm"
-                  isIconOnly
                   tooltip="Upload documents"
                   isDisabled={!activeWorkspace}
                   onClick={() => {
@@ -978,11 +1017,68 @@ export default function App() {
               <EmptyState
                 icon={<BookOpen size={32} />}
                 title={
-                  activeChat
+                  !activeWorkspace
+                    ? "Welcome to YAR"
+                    : activeChat
                     ? activeChat.title || "Start a conversation"
-                    : "No conversation yet"
+                    : `Start a chat in ${activeWorkspace.name}`
                 }
-                description="Chat freely, or upload documents (paperclip below) to ground answers with citations. Use Local KB to search your files and Memory to remember this chat."
+                description={
+                  !activeWorkspace
+                    ? "Create a workspace to organize your documents and chats."
+                    : "Chat freely, or upload documents to ground answers with citations. Use Local KB to search your files and Memory to remember this chat."
+                }
+                actions={
+                  !activeWorkspace ? (
+                    <AstryxButton
+                      label="Create workspace"
+                      variant="primary"
+                      icon={<Plus size={14} />}
+                      onClick={() => setWorkspaceModalMode("create")}
+                    />
+                  ) : (
+                    <HStack gap={2} wrap="wrap" hAlign="center">
+                      {!activeChat && (
+                        <AstryxButton
+                          label="New chat"
+                          variant="primary"
+                          icon={<Plus size={14} />}
+                          onClick={handleNewChat}
+                        />
+                      )}
+                      <AstryxButton
+                        label="Upload documents"
+                        variant={activeChat ? "primary" : "secondary"}
+                        icon={<UploadCloud size={14} />}
+                        onClick={() => {
+                          setIsUploadOpen(true);
+                          setUploadMinimized(false);
+                        }}
+                      />
+                      {activeChat && (
+                        <AstryxButton
+                          label={
+                            activeChat.use_local_knowledge
+                              ? "Local KB on"
+                              : "Enable Local KB"
+                          }
+                          variant={
+                            activeChat.use_local_knowledge
+                              ? "secondary"
+                              : "ghost"
+                          }
+                          icon={<Files size={14} />}
+                          onClick={() =>
+                            updateActiveChat({
+                              use_local_knowledge:
+                                !activeChat.use_local_knowledge,
+                            })
+                          }
+                        />
+                      )}
+                    </HStack>
+                  )
+                }
               />
             }
           >
@@ -1003,7 +1099,11 @@ export default function App() {
                         footer={
                           <HStack gap={1} vAlign="center">
                             <IconButton
-                              label="Copy response"
+                              label={
+                                copiedIdx === idx
+                                  ? "Response copied"
+                                  : "Copy response"
+                              }
                               icon={
                                 copiedIdx === idx ? (
                                   <Check size={14} />
@@ -1013,13 +1113,20 @@ export default function App() {
                               }
                               variant="ghost"
                               size="sm"
-                              tooltip="Copy response"
+                              tooltip={
+                                copiedIdx === idx
+                                  ? "Copied!"
+                                  : "Copy response"
+                              }
                               onClick={() => {
                                 navigator.clipboard?.writeText(m.text);
                                 setCopiedIdx(idx);
                                 setTimeout(() => setCopiedIdx(null), 1500);
                               }}
                             />
+                            {copiedIdx === idx && (
+                              <Text type="supporting">Copied</Text>
+                            )}
                             {(m.input_tokens != null ||
                               m.output_tokens != null) && (
                               <Text type="supporting" hasTabularNumbers>
