@@ -28,6 +28,8 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { ScrollableArea } from "@astryxdesign/core/ScrollableArea";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 
 interface Props {
   apiBase: string;
@@ -69,6 +71,7 @@ export default function LLMProvidersPanel({ apiBase, modelsStatus, onModelsUpdat
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<LLMEndpoint | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -296,6 +299,9 @@ export default function LLMProvidersPanel({ apiBase, modelsStatus, onModelsUpdat
         <Banner
           status={feedback.type === "success" ? "success" : "error"}
           title={feedback.message}
+          isDismissable
+          dismissLabel="Dismiss notification"
+          onDismiss={() => setFeedback(null)}
           container="card"
         />
       )}
@@ -500,12 +506,12 @@ export default function LLMProvidersPanel({ apiBase, modelsStatus, onModelsUpdat
           }
         />
       ) : (
-        <VStack gap={2}>
-          {endpoints.map((ep) => (
-            <Card key={ep.id} padding={3}>
-              <HStack gap={3} vAlign="center">
-                <Cpu size={18} aria-hidden="true" />
-                <VStack gap={0.5} style={{ flex: 1, minWidth: 0 }}>
+        <Card padding={0}>
+          <List density="compact" hasDividers edge="flush">
+            {endpoints.map((ep) => (
+              <ListItem
+                key={ep.id}
+                label={
                   <HStack gap={1} vAlign="center" wrap="wrap">
                     <Text type="body" weight="semibold">
                       {ep.name}
@@ -515,54 +521,83 @@ export default function LLMProvidersPanel({ apiBase, modelsStatus, onModelsUpdat
                     )}
                     {!ep.enabled && <Badge label="Disabled" />}
                   </HStack>
-                  <Text type="supporting">
+                }
+                description={
+                  <Text type="supporting" style={{ wordBreak: "break-all" }}>
                     {ep.model} · {ep.base_url}
                   </Text>
-                </VStack>
-
-                <HStack gap={1} vAlign="center">
-                  {!ep.is_active && ep.enabled && (
-                    <Button
-                      label="Use"
-                      variant="secondary"
+                }
+                startContent={<Cpu size={18} aria-hidden="true" />}
+                endContent={
+                  <HStack gap={1} vAlign="center">
+                    {!ep.is_active && ep.enabled && (
+                      <Button
+                        label="Use"
+                        variant="secondary"
+                        size="sm"
+                        icon={<Check size={12} />}
+                        tooltip="Use this model"
+                        isLoading={busyId === ep.id}
+                        onClick={() => handleActivate(ep)}
+                      />
+                    )}
+                    <Switch
+                      label={
+                        ep.enabled ? `Disable ${ep.name}` : `Enable ${ep.name}`
+                      }
+                      isLabelHidden
                       size="sm"
-                      icon={<Check size={12} />}
-                      tooltip="Use this model"
-                      isLoading={busyId === ep.id}
-                      onClick={() => handleActivate(ep)}
+                      value={ep.enabled}
+                      isDisabled={busyId === ep.id}
+                      onChange={() => handleToggleEnabled(ep)}
                     />
-                  )}
-                  <Switch
-                    label={
-                      ep.enabled ? `Disable ${ep.name}` : `Enable ${ep.name}`
-                    }
-                    isLabelHidden
-                    size="sm"
-                    value={ep.enabled}
-                    isDisabled={busyId === ep.id}
-                    onChange={() => handleToggleEnabled(ep)}
-                  />
-                  <IconButton
-                    label={`Edit ${ep.name}`}
-                    icon={<Pencil size={14} />}
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => openEdit(ep)}
-                  />
-                  <IconButton
-                    label={`Delete ${ep.name}`}
-                    icon={<Trash2 size={14} />}
-                    variant="destructive"
-                    size="sm"
-                    isDisabled={busyId === ep.id}
-                    onClick={() => handleDelete(ep)}
-                  />
-                </HStack>
-              </HStack>
-            </Card>
-          ))}
-        </VStack>
+                    <IconButton
+                      label={`Edit ${ep.name}`}
+                      icon={<Pencil size={14} />}
+                      variant="ghost"
+                      size="sm"
+                      tooltip="Edit endpoint"
+                      onClick={() => openEdit(ep)}
+                    />
+                    <IconButton
+                      label={`Delete ${ep.name}`}
+                      icon={<Trash2 size={14} />}
+                      variant="ghost"
+                      size="sm"
+                      tooltip="Delete endpoint"
+                      isDisabled={busyId === ep.id}
+                      onClick={() => setDeleteTarget(ep)}
+                    />
+                  </HStack>
+                }
+              />
+            ))}
+          </List>
+        </Card>
       )}
+
+      <AlertDialog
+        isOpen={!!deleteTarget}
+        onOpenChange={(open) => {
+          if (!open && busyId !== deleteTarget?.id) setDeleteTarget(null);
+        }}
+        title="Delete endpoint?"
+        description={
+          deleteTarget
+            ? `"${deleteTarget.name}" (${deleteTarget.model}) will be removed from your configured endpoints. This cannot be undone.`
+            : ""
+        }
+        actionLabel="Delete endpoint"
+        actionVariant="destructive"
+        cancelLabel="Cancel"
+        isActionLoading={busyId === deleteTarget?.id}
+        onAction={async () => {
+          const ep = deleteTarget;
+          if (!ep) return;
+          await handleDelete(ep);
+          setDeleteTarget(null);
+        }}
+      />
     </VStack>
   );
 }

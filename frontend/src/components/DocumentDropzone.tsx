@@ -187,7 +187,6 @@ export default function DocumentDropzone({
     : 0;
   const allDone =
     jobs.length > 0 && jobs.every((j) => j.currentStage === "complete" || j.currentStage === "error");
-  const running = jobs.some((j) => j.currentStage !== "complete" && j.currentStage !== "error");
 
   return (
     <VStack gap={3} width="100%">
@@ -223,14 +222,19 @@ export default function DocumentDropzone({
               </HStack>
             </HStack>
 
-            {running && (
-              <ProgressBar
-                label="Overall upload progress"
-                isLabelHidden
-                value={overall}
-                max={100}
-              />
-            )}
+            <ProgressBar
+              label="Overall upload progress"
+              isLabelHidden
+              value={overall}
+              max={100}
+              variant={
+                allDone
+                  ? jobs.some((j) => j.currentStage === "error")
+                    ? "error"
+                    : "success"
+                  : "accent"
+              }
+            />
 
             <List density="compact" hasDividers>
               {jobs.map((job) => {
@@ -252,7 +256,21 @@ export default function DocumentDropzone({
                   <ListItem
                     key={job.id}
                     label={job.name}
-                    description={description}
+                    description={
+                      isDone || isError ? (
+                        description
+                      ) : (
+                        <VStack gap={1}>
+                          <Text type="supporting">{description}</Text>
+                          <ProgressBar
+                            label={`${job.name} upload progress`}
+                            isLabelHidden
+                            value={job.progress}
+                            max={100}
+                          />
+                        </VStack>
+                      )
+                    }
                     startContent={
                       isDone ? (
                         <CheckCircle2 size={14} aria-hidden="true" />
