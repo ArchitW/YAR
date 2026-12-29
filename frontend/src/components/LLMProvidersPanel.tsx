@@ -1,21 +1,33 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  AlertCircle,
   Check,
-  CheckCircle2,
   Cpu,
   Eye,
   EyeOff,
-  Loader2,
   Pencil,
   Plus,
   RefreshCw,
   Trash2,
   X,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { LLMEndpoint } from "../types";
 import { ModelsStatus } from "./ModelSettingsPanel";
+import { Button } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { HStack } from "@astryxdesign/core/HStack";
+import { VStack } from "@astryxdesign/core/VStack";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Card } from "@astryxdesign/core/Card";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Switch } from "@astryxdesign/core/Switch";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Badge } from "@astryxdesign/core/Badge";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Spinner } from "@astryxdesign/core/Spinner";
+import { ScrollableArea } from "@astryxdesign/core/ScrollableArea";
 
 interface Props {
   apiBase: string;
@@ -32,13 +44,6 @@ const PROVIDERS = [
   { id: "lmstudio", label: "LM Studio / vLLM", baseUrl: "http://localhost:1234/v1", defaultModel: "" },
   { id: "custom", label: "Custom Endpoint", baseUrl: "", defaultModel: "" },
 ];
-
-const inputClass =
-  "w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-800 placeholder:text-slate-400 transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 focus-visible:border-blue-400";
-const primaryBtn =
-  "inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none";
-const ghostBtn =
-  "inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none";
 
 type FormState = {
   id: number | null;
@@ -63,7 +68,6 @@ export default function LLMProvidersPanel({ apiBase, modelsStatus, onModelsUpdat
   const [showKey, setShowKey] = useState(false);
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
-  const [modelListOpen, setModelListOpen] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -102,7 +106,6 @@ export default function LLMProvidersPanel({ apiBase, modelsStatus, onModelsUpdat
     setForm(emptyForm);
     setShowKey(false);
     setAvailableModels([]);
-    setModelListOpen(false);
     setShowForm(true);
     setFeedback(null);
   };
@@ -119,7 +122,6 @@ export default function LLMProvidersPanel({ apiBase, modelsStatus, onModelsUpdat
     });
     setShowKey(false);
     setAvailableModels([]);
-    setModelListOpen(false);
     setShowForm(true);
     setFeedback(null);
     // Best-effort: public model lists (e.g. OpenRouter) load without a key.
@@ -269,71 +271,64 @@ export default function LLMProvidersPanel({ apiBase, modelsStatus, onModelsUpdat
   ).slice(0, 300);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-            <Cpu className="w-4 h-4 text-blue-600" aria-hidden="true" />
-            LLM Endpoints
-          </h3>
-          <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+    <VStack gap={4}>
+      <HStack hAlign="between" vAlign="start" gap={3} wrap="wrap">
+        <VStack gap={0.5}>
+          <HStack gap={1} vAlign="center">
+            <Cpu size={16} aria-hidden="true" />
+            <Heading level={3}>LLM Endpoints</Heading>
+          </HStack>
+          <Text type="supporting">
             Register multiple providers, then pick which one to use from the top bar.
-          </p>
-        </div>
+          </Text>
+        </VStack>
         {!showForm && (
-          <button type="button" onClick={openAdd} className={primaryBtn}>
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add endpoint</span>
-          </button>
+          <Button
+            label="Add endpoint"
+            variant="primary"
+            icon={<Plus size={14} />}
+            onClick={openAdd}
+          />
         )}
-      </div>
+      </HStack>
 
       {feedback && (
-        <div
-          role={feedback.type === "error" ? "alert" : "status"}
-          className={cn(
-            "p-3 rounded-lg text-xs flex items-start gap-2 border",
-            feedback.type === "success"
-              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-              : "bg-rose-50 text-rose-800 border-rose-200"
-          )}
-        >
-          {feedback.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" aria-hidden="true" />
-          ) : (
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" aria-hidden="true" />
-          )}
-          <span className="leading-snug break-words">{feedback.message}</span>
-        </div>
+        <Banner
+          status={feedback.type === "success" ? "success" : "error"}
+          title={feedback.message}
+          container="card"
+        />
       )}
 
-      {/* Add / Edit form */}
       {showForm && (
-        <div className="rounded-2xl border border-blue-200 bg-blue-50/30 p-4 space-y-3.5">
-          <div className="flex items-center justify-between">
-            <h4 className="text-xs font-semibold text-slate-800">
-              {form.id != null ? "Edit endpoint" : "New endpoint"}
-            </h4>
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              aria-label="Cancel"
-              className="p-1 rounded text-slate-400 hover:text-slate-700"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
+        <Card variant="muted" padding={4}>
+          <VStack gap={4}>
+            <HStack hAlign="between" vAlign="center">
+              <Heading level={4}>
+                {form.id != null ? "Edit endpoint" : "New endpoint"}
+              </Heading>
+              <IconButton
+                label="Cancel"
+                icon={<X size={16} />}
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowForm(false)}
+              />
+            </HStack>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
-              <label htmlFor="ep-preset" className="block text-xs font-medium text-slate-700 mb-1.5">
-                Provider preset
-              </label>
-              <select
-                id="ep-preset"
-                value={PROVIDERS.find((p) => p.baseUrl === form.base_url)?.id || "custom"}
-                onChange={(e) => {
-                  const p = PROVIDERS.find((x) => x.id === e.target.value);
+            <Grid columns={{ minWidth: 240, max: 2 }} gap={3}>
+              <Selector
+                label="Provider preset"
+                value={
+                  PROVIDERS.find((p) => p.baseUrl === form.base_url)?.id ||
+                  "custom"
+                }
+                options={PROVIDERS.map((p) => ({
+                  value: p.id,
+                  label: p.label,
+                }))}
+                onChange={(value) => {
+                  const p = PROVIDERS.find((x) => x.id === value);
                   if (p && p.baseUrl) {
                     setForm((f) => ({
                       ...f,
@@ -345,304 +340,229 @@ export default function LLMProvidersPanel({ apiBase, modelsStatus, onModelsUpdat
                     fetchModels(p.baseUrl, form.api_key);
                   }
                 }}
-                className={inputClass}
-              >
-                {PROVIDERS.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="ep-name" className="block text-xs font-medium text-slate-700 mb-1.5">
-                Display name
-              </label>
-              <input
-                id="ep-name"
-                type="text"
+              />
+              <TextInput
+                label="Display name"
                 value={form.name}
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                onChange={(v) => setForm((f) => ({ ...f, name: v }))}
                 placeholder="e.g. Local Llama, OpenRouter"
-                className={inputClass}
               />
-            </div>
-          </div>
+            </Grid>
 
-          <div>
-            <label htmlFor="ep-url" className="block text-xs font-medium text-slate-700 mb-1.5">
-              Endpoint Base URL
-            </label>
-            <input
-              id="ep-url"
-              type="url"
+            <TextInput
+              label="Endpoint Base URL"
               value={form.base_url}
-              onChange={(e) => setForm((f) => ({ ...f, base_url: e.target.value }))}
+              onChange={(v) => setForm((f) => ({ ...f, base_url: v }))}
               placeholder="http://localhost:11434/v1"
-              className={cn(inputClass, "font-mono")}
+              inputMode="url"
             />
-          </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="ep-model" className="block text-xs font-medium text-slate-700">
-                Model
-              </label>
-              <button
-                type="button"
-                onClick={() => fetchModels(form.base_url, form.api_key)}
-                disabled={modelsLoading || !form.base_url.trim()}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 hover:text-blue-700 disabled:opacity-50 disabled:pointer-events-none"
-              >
-                {modelsLoading ? (
-                  <Loader2 className="w-3 h-3 animate-spin" />
-                ) : (
-                  <RefreshCw className="w-3 h-3" />
-                )}
-                <span>{modelsLoading ? "Loading…" : "Load models"}</span>
-              </button>
-            </div>
-
-            <div className="relative">
-              <input
-                id="ep-model"
-                type="text"
-                role="combobox"
-                aria-expanded={modelListOpen && availableModels.length > 0}
-                aria-controls="ep-model-list"
-                aria-autocomplete="list"
-                autoComplete="off"
-                value={form.model}
-                onFocus={() => setModelListOpen(true)}
-                onBlur={() => setTimeout(() => setModelListOpen(false), 120)}
-                onChange={(e) => {
-                  setForm((f) => ({ ...f, model: e.target.value }));
-                  setModelListOpen(true);
-                }}
-                placeholder={availableModels.length > 0 ? "Search or type a model…" : "llama3.2"}
-                className={cn(inputClass, "font-mono")}
-              />
-              {modelListOpen && availableModels.length > 0 && (
-                <ul
-                  id="ep-model-list"
-                  role="listbox"
-                  className="absolute z-20 mt-1 w-full max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-lg shadow-lg py-1 text-xs"
-                >
-                  {filteredModels.length === 0 ? (
-                    <li className="px-3 py-2 text-slate-400">No models match “{form.model}”</li>
-                  ) : (
-                    filteredModels.map((m) => (
-                      <li
-                        key={m}
-                        role="option"
-                        aria-selected={form.model === m}
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          setForm((f) => ({ ...f, model: m }));
-                          setModelListOpen(false);
-                        }}
-                        className={cn(
-                          "px-3 py-1.5 font-mono truncate cursor-pointer hover:bg-blue-50",
-                          form.model === m ? "bg-blue-50 text-blue-700" : "text-slate-700"
-                        )}
-                      >
-                        {m}
-                      </li>
-                    ))
-                  )}
-                </ul>
+            <VStack gap={2}>
+              <HStack hAlign="between" vAlign="end" gap={2}>
+                <TextInput
+                  label="Model"
+                  value={form.model}
+                  onChange={(v) => setForm((f) => ({ ...f, model: v }))}
+                  placeholder={
+                    availableModels.length > 0
+                      ? "Search or type a model…"
+                      : "llama3.2"
+                  }
+                />
+                <Button
+                  label={modelsLoading ? "Loading…" : "Load models"}
+                  variant="secondary"
+                  size="sm"
+                  icon={<RefreshCw size={12} />}
+                  isLoading={modelsLoading}
+                  isDisabled={!form.base_url.trim()}
+                  onClick={() => fetchModels(form.base_url, form.api_key)}
+                />
+              </HStack>
+              {suggestions.length > 0 && (
+                <HStack gap={1} wrap="wrap">
+                  {suggestions.map((m) => (
+                    <Button
+                      key={m}
+                      label={m}
+                      size="sm"
+                      variant={form.model === m ? "primary" : "secondary"}
+                      onClick={() => setForm((f) => ({ ...f, model: m }))}
+                    />
+                  ))}
+                </HStack>
               )}
-            </div>
-            {suggestions.length > 0 && (
-              <div className="flex flex-wrap gap-1 mt-2">
-                {suggestions.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setForm((f) => ({ ...f, model: m }))}
-                    className={cn(
-                      "px-2 py-0.5 text-[11px] font-mono rounded border transition-colors",
-                      form.model === m
-                        ? "bg-blue-600 text-white border-blue-600"
-                        : "bg-white text-slate-600 border-slate-200 hover:border-blue-300"
-                    )}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+              {availableModels.length > 0 && (
+                <VStack gap={1}>
+                  <Text type="supporting">
+                    Available models ({filteredModels.length})
+                  </Text>
+                  {filteredModels.length === 0 ? (
+                    <Text type="supporting">
+                      No models match “{form.model}”
+                    </Text>
+                  ) : (
+                    <ScrollableArea label="Available models" height={160} axis="block">
+                      <HStack gap={1} wrap="wrap" padding={1}>
+                        {filteredModels.map((m) => (
+                          <Button
+                            key={m}
+                            label={m}
+                            size="sm"
+                            variant={form.model === m ? "primary" : "secondary"}
+                            onClick={() => setForm((f) => ({ ...f, model: m }))}
+                          />
+                        ))}
+                      </HStack>
+                    </ScrollableArea>
+                  )}
+                </VStack>
+              )}
+            </VStack>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
-              <label htmlFor="ep-key" className="block text-xs font-medium text-slate-700 mb-1.5">
-                API Key{" "}
-                <span className="text-slate-400 font-normal">
-                  {form.id != null ? "(leave blank to keep)" : "(optional for local)"}
-                </span>
-              </label>
-              <div className="relative">
-                <input
-                  id="ep-key"
+            <Grid columns={{ minWidth: 240, max: 2 }} gap={3}>
+              <HStack gap={2} vAlign="end">
+                <TextInput
+                  label={`API Key ${
+                    form.id != null
+                      ? "(leave blank to keep)"
+                      : "(optional for local)"
+                  }`}
                   type={showKey ? "text" : "password"}
                   value={form.api_key}
-                  onChange={(e) => setForm((f) => ({ ...f, api_key: e.target.value }))}
+                  onChange={(v) => setForm((f) => ({ ...f, api_key: v }))}
                   placeholder="sk-..."
-                  className={cn(inputClass, "pr-10 font-mono")}
                 />
-                <button
-                  type="button"
+                <IconButton
+                  label={showKey ? "Hide API key" : "Show API key"}
+                  icon={showKey ? <EyeOff size={16} /> : <Eye size={16} />}
+                  variant="ghost"
                   onClick={() => setShowKey(!showKey)}
-                  aria-label={showKey ? "Hide API key" : "Show API key"}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                >
-                  {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-            <div>
-              <label htmlFor="ep-timeout" className="block text-xs font-medium text-slate-700 mb-1.5">
-                Request Timeout (seconds)
-              </label>
-              <input
-                id="ep-timeout"
-                type="number"
-                min={5}
-                max={600}
+                />
+              </HStack>
+              <TextInput
+                label="Request Timeout (seconds)"
                 value={form.timeout}
-                onChange={(e) => setForm((f) => ({ ...f, timeout: e.target.value }))}
-                className={cn(inputClass, "font-mono tabular-nums")}
+                onChange={(v) => setForm((f) => ({ ...f, timeout: v }))}
+                inputMode="numeric"
               />
-            </div>
-          </div>
+            </Grid>
 
-          <div className="flex items-center justify-end gap-2 pt-1">
-            <button type="button" onClick={handleTest} disabled={testing || !form.base_url.trim()} className={ghostBtn}>
-              {testing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-              <span>Test</span>
-            </button>
-            <button type="button" onClick={() => setShowForm(false)} className={ghostBtn}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={saving || !form.name.trim() || !form.base_url.trim() || !form.model.trim()}
-              className={primaryBtn}
-            >
-              {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>{form.id != null ? "Save changes" : "Add endpoint"}</span>
-            </button>
-          </div>
-        </div>
+            <HStack gap={2} hAlign="end" wrap="wrap">
+              <Button
+                label="Test"
+                variant="secondary"
+                icon={<RefreshCw size={14} />}
+                isLoading={testing}
+                isDisabled={!form.base_url.trim()}
+                onClick={handleTest}
+              />
+              <Button
+                label="Cancel"
+                variant="secondary"
+                onClick={() => setShowForm(false)}
+              />
+              <Button
+                label={form.id != null ? "Save changes" : "Add endpoint"}
+                variant="primary"
+                isLoading={saving}
+                isDisabled={
+                  !form.name.trim() ||
+                  !form.base_url.trim() ||
+                  !form.model.trim()
+                }
+                onClick={handleSave}
+              />
+            </HStack>
+          </VStack>
+        </Card>
       )}
 
-      {/* Endpoint list */}
       {loading ? (
-        <div className="space-y-2" aria-busy="true">
-          <div className="h-16 rounded-xl bg-white border border-slate-200 animate-pulse" />
-          <div className="h-16 rounded-xl bg-white border border-slate-200 animate-pulse" />
-        </div>
+        <VStack gap={2} padding={4} hAlign="center" aria-busy="true">
+          <Spinner size="sm" />
+          <Text type="supporting">Loading endpoints…</Text>
+        </VStack>
       ) : endpoints.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-          <Cpu className="w-8 h-8 mx-auto text-slate-300 mb-2" aria-hidden="true" />
-          <p className="text-sm font-medium text-slate-600">No LLM endpoints yet</p>
-          <p className="text-xs text-slate-500 mt-1">Add a local model or a hosted provider to get started.</p>
-        </div>
+        <EmptyState
+          icon={<Cpu size={28} aria-hidden="true" />}
+          title="No LLM endpoints yet"
+          description="Add a local model or a hosted provider to get started."
+          actions={
+            !showForm ? (
+              <Button
+                label="Add endpoint"
+                variant="primary"
+                icon={<Plus size={14} />}
+                onClick={openAdd}
+              />
+            ) : undefined
+          }
+        />
       ) : (
-        <ul className="space-y-2">
+        <VStack gap={2}>
           {endpoints.map((ep) => (
-            <li
-              key={ep.id}
-              className={cn(
-                "rounded-xl border bg-white p-3.5 flex items-center gap-3 transition-colors",
-                ep.is_active && ep.enabled ? "border-blue-300 ring-1 ring-blue-200" : "border-slate-200",
-                !ep.enabled && "opacity-60"
-              )}
-            >
-              <span
-                className={cn(
-                  "inline-flex h-9 w-9 items-center justify-center rounded-lg shrink-0",
-                  ep.is_active && ep.enabled ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-500"
-                )}
-              >
-                <Cpu className="h-4 w-4" aria-hidden="true" />
-              </span>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-slate-800 truncate">{ep.name}</span>
-                  {ep.is_active && ep.enabled && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-blue-700 ring-1 ring-blue-200 shrink-0">
-                      Active
-                    </span>
-                  )}
-                  {!ep.enabled && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-500 shrink-0">
-                      Disabled
-                    </span>
-                  )}
-                </div>
-                <div className="text-[11px] text-slate-500 font-mono truncate">
-                  {ep.model} · {ep.base_url}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1 shrink-0">
-                {!ep.is_active && ep.enabled && (
-                  <button
-                    type="button"
-                    onClick={() => handleActivate(ep)}
-                    disabled={busyId === ep.id}
-                    className={ghostBtn}
-                    title="Use this model"
-                  >
-                    {busyId === ep.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                    <span className="hidden sm:inline">Use</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={ep.enabled}
-                  aria-label={ep.enabled ? `Disable ${ep.name}` : `Enable ${ep.name}`}
-                  onClick={() => handleToggleEnabled(ep)}
-                  disabled={busyId === ep.id}
-                  className={cn(
-                    "relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 focus-visible:ring-offset-2",
-                    ep.enabled ? "bg-blue-600" : "bg-slate-300"
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform",
-                      ep.enabled ? "translate-x-[18px]" : "translate-x-0.5"
+            <Card key={ep.id} padding={3}>
+              <HStack gap={3} vAlign="center">
+                <Cpu size={18} aria-hidden="true" />
+                <VStack gap={0.5} style={{ flex: 1, minWidth: 0 }}>
+                  <HStack gap={1} vAlign="center" wrap="wrap">
+                    <Text type="body" weight="semibold">
+                      {ep.name}
+                    </Text>
+                    {ep.is_active && ep.enabled && (
+                      <Badge label="Active" variant="info" />
                     )}
+                    {!ep.enabled && <Badge label="Disabled" />}
+                  </HStack>
+                  <Text type="supporting">
+                    {ep.model} · {ep.base_url}
+                  </Text>
+                </VStack>
+
+                <HStack gap={1} vAlign="center">
+                  {!ep.is_active && ep.enabled && (
+                    <Button
+                      label="Use"
+                      variant="secondary"
+                      size="sm"
+                      icon={<Check size={12} />}
+                      tooltip="Use this model"
+                      isLoading={busyId === ep.id}
+                      onClick={() => handleActivate(ep)}
+                    />
+                  )}
+                  <Switch
+                    label={
+                      ep.enabled ? `Disable ${ep.name}` : `Enable ${ep.name}`
+                    }
+                    isLabelHidden
+                    size="sm"
+                    value={ep.enabled}
+                    isDisabled={busyId === ep.id}
+                    onChange={() => handleToggleEnabled(ep)}
                   />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openEdit(ep)}
-                  aria-label={`Edit ${ep.name}`}
-                  className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70"
-                >
-                  <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(ep)}
-                  disabled={busyId === ep.id}
-                  aria-label={`Delete ${ep.name}`}
-                  className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/70 disabled:opacity-50"
-                >
-                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </li>
+                  <IconButton
+                    label={`Edit ${ep.name}`}
+                    icon={<Pencil size={14} />}
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => openEdit(ep)}
+                  />
+                  <IconButton
+                    label={`Delete ${ep.name}`}
+                    icon={<Trash2 size={14} />}
+                    variant="destructive"
+                    size="sm"
+                    isDisabled={busyId === ep.id}
+                    onClick={() => handleDelete(ep)}
+                  />
+                </HStack>
+              </HStack>
+            </Card>
           ))}
-        </ul>
+        </VStack>
       )}
-    </div>
+    </VStack>
   );
 }
