@@ -123,7 +123,7 @@ Requires Docker and Docker Compose.
    docker compose down
    ```
 
-   > **Data persistence & GPU:** `postgres` (`pgdata`), `qdrant` (`qdrant_data`), uploaded files (`uploads_data`), and HuggingFace model weights (`hf_cache`) all use named Docker volumes. `backend` and `worker` request NVIDIA GPU access via `deploy.resources.reservations.devices`; pass `--build-arg PREFETCH_MODELS=true` to bake `bge-m3` and `bge-reranker-base` into the image. Use `docker compose down -v` only if you want to wipe all stored data.
+   > **Data persistence & GPU:** `postgres` (`pgdata`), `qdrant` (`qdrant_data`), uploaded files (`uploads_data`), and HuggingFace model weights (`hf_cache`) all use named Docker volumes. `backend` and `worker` request NVIDIA GPU access via `deploy.resources.reservations.devices` (install `nvidia-container-toolkit` on the host to enable it). The default small embedding and reranker models are prefetched at build time (`PREFETCH_MODELS=true`); override `EMBEDDING_MODEL` / `RERANKER_MODEL` build args and `PREFETCH_MODELS=false` when needed. Use `docker compose down -v` only if you want to wipe all stored data.
 
 ### Option 2: Direct Install Without Docker
 

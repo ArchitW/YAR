@@ -243,4 +243,109 @@ class TestLateChunking:
         assert len(res) == 3
         assert len(res[0]) == 1024
 
+    def _fake_model(self):
+        import re
+        from types import SimpleNamespace
+
+        import torch
+
+        class FakeTokenizer:
+            model_max_length = 64
+
+            def __call__(
+                self,
+                text,
+                return_tensors=None,
+                return_offsets_mapping=False,
+                add_special_tokens=True,
+                truncation=False,
+                max_length=None,
+                **kwargs,
+            ):
+                offsets = [(m.start(), m.end()) for m in re.finditer(r"\S+", text)]
+                if truncation and max_length is not None:
+                    offsets = offsets[:max_length]
+                result = {"offset_mapping": [offsets]}
+                if return_tensors == "pt":
+                    result = {
+                        "offset_mapping": torch.tensor([[[s, e] for s, e in offsets]], dtype=torch.long),
+                        "input_ids": torch.arange(1, len(offsets) + 1, dtype=torch.long).unsqueeze(0),
+                        "attention_mask": torch.ones((1, len(offsets)), dtype=torch.long),
+                    }
+                return result
+
+        class FakeAutoModel:
+            def __call__(self, input_ids=None, attention_mask=None, **kwargs):
+                seq = input_ids.shape[1]
+                hidden = torch.ones((input_ids.shape[0], seq, 4))
+                hidden[:, :, 0] = input_ids.float()
+                return SimpleNamespace(last_hidden_state=hidden)
+
+        class FakeModel:
+            device = torch.device("cpu")
+
+            def __init__(self):
+                self.tokenizer = FakeTokenizer()
+                self._module = SimpleNamespace(auto_model=FakeAutoModel())
+
+            def __len__(self):
+                return 1
+
+            def __getitem__(self, index):
+                return self._module
+
+        return FakeModel()
+
+    def test_late_chunking_windows_long_document_beyond_context_limit(self, monkeypatch):
+        from app.services import embeddings as emb
+
+        monkeypatch.setattr(emb, "get_model", lambda: self._fake_model())
+
+        def fail_embed(*args, **kwargs):
+            raise AssertionError("all chunks should be embedded in windows")
+
+        monkeypatch.setattr(emb, "embed", fail_embed)
+        words = [f"word{i:03d}" for i in range(120)]
+        doc = " ".join(words)
+        chunks = [" ".join(words[0:10]), " ".join(words[50:60]), " ".join(words[105:115])]
+        res = emb.embed_late_chunks(doc, chunks)
+        assert len(res) == 3
+        assert all(len(vec) == 4 for vec in res)
+
+    def test_late_chunking_unmatched_chunk_falls_back_not_document_head(self, monkeypatch):
+        from app.services import embeddings as emb
+
+        monkeypatch.setattr(emb, "get_model", lambda: self._fake_model())
+        fallback_calls = []
+
+        def fake_embed(chunks, batch_size=32):
+            fallback_calls.append(list(chunks))
+            return [[9.0, 9.0, 9.0, 9.0] for _ in chunks]
+
+        monkeypatch.setattr(emb, "embed", fake_embed)
+        doc = " ".join(f"w{i}" for i in range(10))
+        res = emb.embed_late_chunks(doc, ["w0 w1", "not in the document"])
+        assert len(res) == 2
+        assert res[0] != [9.0, 9.0, 9.0, 9.0]
+        assert res[1] == [9.0, 9.0, 9.0, 9.0]
+        assert fallback_calls == [["not in the document"]]
+
+
+class TestRetrievalMetrics:
+    def test_retrieve_records_stage_metrics(self, monkeypatch):
+        from app.core.metrics import reset_metrics, stage_snapshot
+
+        reset_metrics()
+        monkeypatch.setattr("app.services.retrieval.embed", lambda texts: [[0.1] * 4 for _ in texts])
+        monkeypatch.setattr(
+            "app.services.retrieval.embed_sparse",
+            lambda text: {"indices": [1], "values": [0.5]},
+        )
+        monkeypatch.setattr("app.services.retrieval.rerank", lambda q, cands: cands)
+        monkeypatch.setattr("app.services.retrieval._query_qdrant", MagicMock(return_value=[]))
+        retrieve(workspace_id=1, query="metrics test", mode="hybrid")
+        assert stage_snapshot("retrieval.total_ms")["count"] == 1
+        assert stage_snapshot("retrieval.qdrant_ms")["count"] == 1
+        reset_metrics()
+
 
