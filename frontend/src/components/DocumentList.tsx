@@ -280,6 +280,7 @@ export default function DocumentList({
               isCompact
               icon={<Search size={20} aria-hidden="true" />}
               title={`No matches for “${searchQuery}”`}
+              description="Try a different document name or clear the search."
             />
           ) : (
             <Card padding={0}>

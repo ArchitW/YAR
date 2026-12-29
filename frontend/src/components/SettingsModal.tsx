@@ -497,11 +497,11 @@ export default function SettingsModal({
               role="navigation"
               label="Settings sections"
             >
-              <VStack gap={2}>
+              <VStack gap={3}>
                 <Text type="supporting" weight="semibold">
                   Configuration
                 </Text>
-                <List density="compact">
+                <List density="balanced">
                   {TABS.map((tab) => {
                     const Icon = tab.icon;
                     return (
@@ -859,7 +859,7 @@ export default function SettingsModal({
                         title="Authentication & Audit Trail"
                         description="Configure JWT authentication and review recent system audit events."
                       >
-                        <Card padding={4}>
+                        <Card variant="muted" padding={4}>
                           <VStack gap={4}>
                             <Switch
                               label="Require JWT Authentication"
@@ -1126,7 +1126,7 @@ export default function SettingsModal({
                           footer={
                             <Button
                               label="Reset everything"
-                              variant="secondary"
+                              variant="destructive"
                               icon={<Trash2 size={14} />}
                               onClick={() => setConfirmReset(true)}
                             />
