@@ -1,5 +1,13 @@
-import { Moon, Sparkles, Activity, CheckCircle } from "lucide-react";
+import { Moon, Sparkles } from "lucide-react";
 import { DreamStatusData } from "../types";
+import { VStack } from "@astryxdesign/core/VStack";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Card } from "@astryxdesign/core/Card";
+import { Text } from "@astryxdesign/core/Text";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Banner } from "@astryxdesign/core/Banner";
 
 interface SleepDreamTabProps {
   dreamStatus: DreamStatusData | null;
@@ -14,100 +22,87 @@ export default function SleepDreamTab({
   dreamResult,
   onRunDreamCycle,
 }: SleepDreamTabProps) {
-  return (
-    <div className="space-y-4">
-      {/* Cognitive Health Cards */}
-      <div className="grid grid-cols-2 gap-2 text-xs">
-        <div className="p-3 bg-purple-50 border border-purple-100 rounded-xl">
-          <span className="text-[10px] uppercase font-bold text-purple-600 block">
-            Active Nodes
-          </span>
-          <span className="text-xl font-bold font-mono text-purple-900">
-            {dreamStatus?.active_nodes ?? 0}
-          </span>
-        </div>
-        <div className="p-3 bg-amber-50 border border-amber-100 rounded-xl">
-          <span className="text-[10px] uppercase font-bold text-amber-600 block">
-            Pruned / Invalidated
-          </span>
-          <span className="text-xl font-bold font-mono text-amber-900">
-            {dreamStatus?.invalidated_nodes ?? 0}
-          </span>
-        </div>
-        <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl">
-          <span className="text-[10px] uppercase font-bold text-blue-600 block">
-            Total Edges
-          </span>
-          <span className="text-xl font-bold font-mono text-blue-900">
-            {dreamStatus?.total_edges ?? 0}
-          </span>
-        </div>
-        <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-xl">
-          <span className="text-[10px] uppercase font-bold text-emerald-600 block">
-            Total Ingested
-          </span>
-          <span className="text-xl font-bold font-mono text-emerald-900">
-            {dreamStatus?.total_memories ?? 0}
-          </span>
-        </div>
-      </div>
+  const stats = [
+    { label: "Active Nodes", value: dreamStatus?.active_nodes ?? 0 },
+    { label: "Pruned / Invalidated", value: dreamStatus?.invalidated_nodes ?? 0 },
+    { label: "Total Edges", value: dreamStatus?.total_edges ?? 0 },
+    { label: "Total Ingested", value: dreamStatus?.total_memories ?? 0 },
+  ];
 
-      {/* Node Breakdown */}
-      {dreamStatus && dreamStatus.counts_by_type && (
-        <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-          <span className="text-[11px] font-semibold text-slate-700 block mb-2">
-            Active Memory Topology
-          </span>
-          <div className="flex flex-wrap gap-1.5">
-            {Object.entries(dreamStatus.counts_by_type).map(([t, count]) => (
-              <span
-                key={t}
-                className="px-2 py-0.5 bg-white border border-slate-200 rounded text-[10px] font-mono text-slate-700"
+  return (
+    <VStack gap={4}>
+      <Grid columns={{ minWidth: 140, max: 2 }} gap={2}>
+        {stats.map((stat) => (
+          <Card key={stat.label} variant="muted" padding={3}>
+            <VStack gap={0.5}>
+              <Text type="supporting" weight="semibold">
+                {stat.label}
+              </Text>
+              <Text
+                type="large"
+                weight="semibold"
+                hasTabularNumbers
               >
-                {t}: <strong className="text-slate-900">{count}</strong>
-              </span>
-            ))}
-          </div>
-        </div>
+                {stat.value}
+              </Text>
+            </VStack>
+          </Card>
+        ))}
+      </Grid>
+
+      {dreamStatus && dreamStatus.counts_by_type && (
+        <Card variant="muted" padding={3}>
+          <VStack gap={2}>
+            <Text type="supporting" weight="semibold">
+              Active Memory Topology
+            </Text>
+            <HStack gap={1} wrap="wrap">
+              {Object.entries(dreamStatus.counts_by_type).map(
+                ([t, count]) => (
+                  <Badge key={t} label={`${t}: ${count}`} />
+                )
+              )}
+            </HStack>
+          </VStack>
+        </Card>
       )}
 
-      {/* Consolidation Action Trigger */}
-      <div className="p-4 bg-gradient-to-br from-indigo-50/70 to-purple-50/70 border border-indigo-100 rounded-xl space-y-3">
-        <div className="flex items-center gap-2">
-          <Moon className="w-4 h-4 text-indigo-600" />
-          <h4 className="text-xs font-semibold text-slate-800">
-            Cognitive Sleep Consolidation
-          </h4>
-        </div>
-        <p className="text-[11px] text-slate-600 leading-relaxed">
-          Triggers NREM synaptic pruning (decaying old, low-salience memories) and REM associative synthesis (surfacing hidden cross-document insights).
-        </p>
+      <Card padding={4}>
+        <VStack gap={3}>
+          <HStack gap={2} vAlign="center">
+            <Moon size={16} aria-hidden="true" />
+            <Text type="body" weight="semibold">
+              Cognitive Sleep Consolidation
+            </Text>
+          </HStack>
+          <Text type="supporting">
+            Triggers NREM synaptic pruning (decaying old, low-salience
+            memories) and REM associative synthesis (surfacing hidden
+            cross-document insights).
+          </Text>
 
-        {dreamResult && (
-          <div className="p-2.5 bg-white border border-indigo-200 rounded-lg text-xs text-indigo-900 flex items-start gap-1.5">
-            <CheckCircle className="w-3.5 h-3.5 text-indigo-600 mt-0.5 shrink-0" />
-            <span>{dreamResult}</span>
-          </div>
-        )}
-
-        <button
-          onClick={onRunDreamCycle}
-          disabled={isDreaming}
-          className="w-full py-2 px-3 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-lg shadow-sm transition-all flex items-center justify-center gap-2"
-        >
-          {isDreaming ? (
-            <>
-              <Activity className="w-3.5 h-3.5 animate-spin" />
-              <span>Dreaming & Consolidating...</span>
-            </>
-          ) : (
-            <>
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Run Consolidation Cycle</span>
-            </>
+          {dreamResult && (
+            <Banner
+              status="success"
+              title={dreamResult}
+              container="card"
+            />
           )}
-        </button>
-      </div>
-    </div>
+
+          <Button
+            label={
+              isDreaming
+                ? "Dreaming & Consolidating..."
+                : "Run Consolidation Cycle"
+            }
+            variant="primary"
+            icon={<Sparkles size={14} />}
+            isLoading={isDreaming}
+            width="100%"
+            onClick={onRunDreamCycle}
+          />
+        </VStack>
+      </Card>
+    </VStack>
   );
 }
