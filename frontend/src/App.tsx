@@ -23,12 +23,10 @@ import { Chat, Citation, DocumentItem, Message as ChatMessageData, Workspace } f
 import WorkspaceSelector from "./components/WorkspaceSelector";
 import WorkspaceModal from "./components/WorkspaceModal";
 import DocumentDropzone from "./components/DocumentDropzone";
-import DocumentList from "./components/DocumentList";
-import MemoryInspector from "./components/MemoryInspector";
+import WorkspacePanel, { type WorkspacePanelTab } from "./components/WorkspacePanel";
 import CitationInspector from "./components/CitationInspector";
 import { ModelsStatus } from "./components/ModelSettingsPanel";
 import SettingsModal, { SettingsTab } from "./components/SettingsModal";
-import TerminalLogsDrawer from "./components/TerminalLogsDrawer";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import {
   SideNav,
@@ -53,7 +51,6 @@ import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
-import { Drawer, DrawerHeader } from "@astryxdesign/core/Drawer";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import {
@@ -129,13 +126,10 @@ export default function App() {
   const [showCitations, setShowCitations] = useState(true);
   const [activeCitation, setActiveCitation] = useState<Citation | null>(null);
 
-  // Document Management Drawer state
-  const [isDocumentsOpen, setIsDocumentsOpen] = useState(false);
+  // Unified workspace side panel (Documents / Memory / Logs)
+  const [workspacePanelTab, setWorkspacePanelTab] = useState<WorkspacePanelTab | null>(null);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [isLoadingDocs, setIsLoadingDocs] = useState(false);
-
-  // Cognitive Memory & Dossier Drawer state
-  const [isMemoryOpen, setIsMemoryOpen] = useState(false);
 
   // Unified Full Settings — now driven by the /settings route
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
@@ -143,9 +137,6 @@ export default function App() {
   const isSettingsPath = () => window.location.pathname.replace(/\/+$/, "") === "/settings";
   const [settingsOpen, setSettingsOpen] = useState(isSettingsPath);
   const settingsPushedRef = useRef(false);
-
-  // Backend Terminal Logs Drawer state
-  const [isLogsOpen, setIsLogsOpen] = useState(false);
 
   // Active-model selector (header dropdown) state
   const [isModelMenuOpen, setIsModelMenuOpen] = useState(false);
@@ -737,13 +728,8 @@ export default function App() {
       label: "Backend logs",
       icon: <Terminal size={14} />,
       onClick: () => {
-        const next = !isLogsOpen;
-        setIsLogsOpen(next);
-        if (next) {
-          setIsDocumentsOpen(false);
-          setIsMemoryOpen(false);
-          setActiveCitation(null);
-        }
+        setWorkspacePanelTab((prev) => (prev === "logs" ? null : "logs"));
+        setActiveCitation(null);
         setIsSidebarOpen(false);
       },
     },
@@ -808,29 +794,13 @@ export default function App() {
               <VStack gap={1}>
                 <SideNavSection title="Tools" isHeaderHidden>
                   <SideNavItem
-                    label="Documents"
+                    label="Workspace"
                     icon={<Files size={16} />}
                     endContent={<Badge label={documents.length} />}
-                    isSelected={isDocumentsOpen}
+                    isSelected={workspacePanelTab !== null}
                     onClick={() => {
-                      setIsDocumentsOpen(!isDocumentsOpen);
-                      if (!isDocumentsOpen) {
-                        setIsMemoryOpen(false);
-                        setActiveCitation(null);
-                      }
-                      setIsSidebarOpen(false);
-                    }}
-                  />
-                  <SideNavItem
-                    label="Memory"
-                    icon={<Brain size={16} />}
-                    isSelected={isMemoryOpen}
-                    onClick={() => {
-                      setIsMemoryOpen(!isMemoryOpen);
-                      if (!isMemoryOpen) {
-                        setIsDocumentsOpen(false);
-                        setActiveCitation(null);
-                      }
+                      setWorkspacePanelTab((prev) => (prev ? null : "documents"));
+                      if (!workspacePanelTab) setActiveCitation(null);
                       setIsSidebarOpen(false);
                     }}
                   />
@@ -1388,64 +1358,23 @@ export default function App() {
         </Dialog>
       )}
 
-      {/* Memory & Living Dossier Side Panel */}
-      {activeWorkspace && (
-        <MemoryInspector
-          workspaceId={activeWorkspace.id}
-          workspaceName={activeWorkspace.name}
-          isOpen={isMemoryOpen}
-          onClose={() => setIsMemoryOpen(false)}
-          apiBase={API_BASE}
-        />
-      )}
-
-      {/* Documents Drawer Side Panel */}
-      {activeWorkspace && (
-        <Drawer
-          isOpen={isDocumentsOpen}
-          onOpenChange={(open) => {
-            if (!open) setIsDocumentsOpen(false);
-          }}
-          label="Workspace Knowledge"
-          side="end"
-          width={400}
-          padding={0}
-        >
-          <Layout
-            header={
-              <DrawerHeader
-                title="Workspace Knowledge"
-                startContent={<Files size={16} aria-hidden="true" />}
-                onOpenChange={(open) => {
-                  if (!open) setIsDocumentsOpen(false);
-                }}
-              />
-            }
-            content={
-              <LayoutContent padding={4} isScrollable>
-                <VStack gap={5}>
-                  <VStack gap={2}>
-                    <Text type="supporting" weight="semibold">
-                      Upload New Files
-                    </Text>
-                    <DocumentDropzone
-                      workspaceId={activeWorkspace.id}
-                      onUploadSuccess={() => loadDocuments(activeWorkspace.id)}
-                    />
-                  </VStack>
-                  <DocumentList
-                    documents={documents}
-                    isLoading={isLoadingDocs}
-                    onRefresh={() => loadDocuments(activeWorkspace.id)}
-                    workspaceName={activeWorkspace.name}
-                    apiBase={API_BASE}
-                  />
-                </VStack>
-              </LayoutContent>
-            }
-          />
-        </Drawer>
-      )}
+      {/* Unified Workspace Side Panel: Documents | Memory | Logs */}
+      <WorkspacePanel
+        activeTab={workspacePanelTab}
+        onTabChange={(tab) => {
+          setWorkspacePanelTab(tab);
+          setActiveCitation(null);
+        }}
+        onClose={() => setWorkspacePanelTab(null)}
+        workspaceId={activeWorkspace?.id ?? null}
+        workspaceName={activeWorkspace?.name ?? ""}
+        documents={documents}
+        isLoadingDocs={isLoadingDocs}
+        onRefreshDocs={() => {
+          if (activeWorkspace) loadDocuments(activeWorkspace.id);
+        }}
+        apiBase={API_BASE}
+      />
 
       {/* Unified Full Settings — rendered at the /settings route */}
       <SettingsModal
@@ -1456,13 +1385,6 @@ export default function App() {
         workspaceId={activeWorkspace?.id ?? null}
         modelsStatus={modelsStatus}
         onModelsUpdated={(updated) => setModelsStatus(updated)}
-      />
-
-      {/* Backend Terminal Logs Side Panel */}
-      <TerminalLogsDrawer
-        isOpen={isLogsOpen}
-        onClose={() => setIsLogsOpen(false)}
-        apiBase={API_BASE}
       />
 
       {/* Citation Inspector Side Panel (Visual PDF Grounding & Split-Screen Canvas - TKT-017) */}

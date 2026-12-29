@@ -22,6 +22,7 @@ interface TerminalLogsDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   apiBase: string;
+  isEmbedded?: boolean;
 }
 
 const LEVEL_VARIANTS: Record<string, "neutral" | "info" | "warning" | "error"> = {
@@ -36,6 +37,7 @@ export default function TerminalLogsDrawer({
   isOpen,
   onClose,
   apiBase,
+  isEmbedded = false,
 }: TerminalLogsDrawerProps) {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [paused, setPaused] = useState(false);
@@ -82,6 +84,94 @@ export default function TerminalLogsDrawer({
   const statusLabel = paused ? "PAUSED" : connected ? "LIVE" : "CONNECTING";
   const statusVariant = paused ? "warning" : connected ? "success" : "neutral";
 
+  if (isEmbedded && !isOpen) return null;
+
+  const panelContent = (
+        <VStack gap={3}>
+          <HStack hAlign="between" vAlign="center" gap={2} wrap="wrap">
+            <Selector
+              label="Filter log level"
+              isLabelHidden
+              size="sm"
+              value={levelFilter}
+              options={[
+                { value: "ALL", label: "All" },
+                { value: "INFO", label: "Info" },
+                { value: "WARNING", label: "Warnings" },
+                { value: "ERROR", label: "Errors" },
+              ]}
+              onChange={(value) =>
+                setLevelFilter(value as typeof levelFilter)
+              }
+            />
+            <HStack gap={1} vAlign="center">
+              <IconButton
+                label={paused ? "Resume stream" : "Pause stream"}
+                icon={
+                  paused ? <Play size={14} /> : <Pause size={14} />
+                }
+                variant="ghost"
+                size="sm"
+                tooltip={paused ? "Resume stream" : "Pause stream"}
+                onClick={() => setPaused(!paused)}
+              />
+              <IconButton
+                label="Clear logs"
+                icon={<Trash2 size={14} />}
+                variant="ghost"
+                size="sm"
+                tooltip="Clear logs"
+                onClick={() => setLogs([])}
+              />
+            </HStack>
+          </HStack>
+
+          <Text type="supporting" hasTabularNumbers>
+            {filtered.length} of {logs.length} events
+          </Text>
+
+          <Divider variant="subtle" />
+
+          {filtered.length === 0 ? (
+            <EmptyState
+              isCompact
+              icon={<Terminal size={24} aria-hidden="true" />}
+              title="Waiting for backend logs..."
+            />
+          ) : (
+            <VStack gap={1}>
+              {filtered.map((entry, idx) => (
+                <VStack key={`${entry.ts}-${idx}`} gap={0.5}>
+                  <HStack gap={2} vAlign="center" wrap="wrap">
+                    <Text type="supporting" hasTabularNumbers>
+                      {entry.ts}
+                    </Text>
+                    <Badge
+                      label={entry.level}
+                      variant={LEVEL_VARIANTS[entry.level] || "neutral"}
+                    />
+                    <Text type="supporting">{entry.logger}</Text>
+                  </HStack>
+                  <Text
+                    type="body"
+                    style={{
+                      whiteSpace: "pre-wrap",
+                      wordBreak: "break-word",
+                      fontFamily: "monospace",
+                    }}
+                  >
+                    {entry.message}
+                  </Text>
+                </VStack>
+              ))}
+            </VStack>
+          )}
+          <VStack ref={bottomRef} gap={0} padding={0} />
+        </VStack>
+  );
+
+  if (isEmbedded) return panelContent;
+
   return (
     <Drawer
       isOpen={isOpen}
@@ -106,87 +196,7 @@ export default function TerminalLogsDrawer({
         }
         content={
           <LayoutContent padding={4} isScrollable>
-            <VStack gap={3}>
-              <HStack hAlign="between" vAlign="center" gap={2} wrap="wrap">
-                <Selector
-                  label="Filter log level"
-                  isLabelHidden
-                  size="sm"
-                  value={levelFilter}
-                  options={[
-                    { value: "ALL", label: "All" },
-                    { value: "INFO", label: "Info" },
-                    { value: "WARNING", label: "Warnings" },
-                    { value: "ERROR", label: "Errors" },
-                  ]}
-                  onChange={(value) =>
-                    setLevelFilter(value as typeof levelFilter)
-                  }
-                />
-                <HStack gap={1} vAlign="center">
-                  <IconButton
-                    label={paused ? "Resume stream" : "Pause stream"}
-                    icon={
-                      paused ? <Play size={14} /> : <Pause size={14} />
-                    }
-                    variant="ghost"
-                    size="sm"
-                    tooltip={paused ? "Resume stream" : "Pause stream"}
-                    onClick={() => setPaused(!paused)}
-                  />
-                  <IconButton
-                    label="Clear logs"
-                    icon={<Trash2 size={14} />}
-                    variant="ghost"
-                    size="sm"
-                    tooltip="Clear logs"
-                    onClick={() => setLogs([])}
-                  />
-                </HStack>
-              </HStack>
-
-              <Text type="supporting" hasTabularNumbers>
-                {filtered.length} of {logs.length} events
-              </Text>
-
-              <Divider variant="subtle" />
-
-              {filtered.length === 0 ? (
-                <EmptyState
-                  isCompact
-                  icon={<Terminal size={24} aria-hidden="true" />}
-                  title="Waiting for backend logs..."
-                />
-              ) : (
-                <VStack gap={1}>
-                  {filtered.map((entry, idx) => (
-                    <VStack key={`${entry.ts}-${idx}`} gap={0.5}>
-                      <HStack gap={2} vAlign="center" wrap="wrap">
-                        <Text type="supporting" hasTabularNumbers>
-                          {entry.ts}
-                        </Text>
-                        <Badge
-                          label={entry.level}
-                          variant={LEVEL_VARIANTS[entry.level] || "neutral"}
-                        />
-                        <Text type="supporting">{entry.logger}</Text>
-                      </HStack>
-                      <Text
-                        type="body"
-                        style={{
-                          whiteSpace: "pre-wrap",
-                          wordBreak: "break-word",
-                          fontFamily: "monospace",
-                        }}
-                      >
-                        {entry.message}
-                      </Text>
-                    </VStack>
-                  ))}
-                </VStack>
-              )}
-              <VStack ref={bottomRef} gap={0} padding={0} />
-            </VStack>
+            {panelContent}
           </LayoutContent>
         }
       />
