@@ -45,14 +45,16 @@ export default function WorkspaceSelector({
   ];
 
   return (
-    <HStack gap={1} vAlign="center">
+    <HStack gap={1} vAlign="center" width="100%">
       <DropdownMenu
         hasChevron
+        menuWidth={260}
         button={{
           label: activeWorkspace ? activeWorkspace.name : "Select Workspace",
           icon: <FolderGit2 size={14} />,
           variant: "secondary",
           size: "sm",
+          width: "100%",
         }}
         items={items}
       />
@@ -62,7 +64,7 @@ export default function WorkspaceSelector({
           icon={<Settings size={14} />}
           variant="ghost"
           size="sm"
-          tooltip="Workspace settings"
+          tooltip="Edit workspace"
           onClick={onOpenEditModal}
         />
       )}
