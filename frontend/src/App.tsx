@@ -5,10 +5,8 @@ import {
   Brain,
   Check,
   Copy,
-  ExternalLink,
   Eye,
   EyeOff,
-  FileText,
   Files,
   Globe,
   Loader2,
@@ -17,14 +15,13 @@ import {
   MoreHorizontal,
   Paperclip,
   Plus,
-  Send,
   Settings,
   Sparkles,
   Terminal,
   UploadCloud,
   X,
 } from "lucide-react";
-import { Chat, Citation, DocumentItem, Message as ChatMessage, Workspace } from "./types";
+import { Chat, Citation, DocumentItem, Message as ChatMessageData, Workspace } from "./types";
 import WorkspaceSelector from "./components/WorkspaceSelector";
 import WorkspaceModal from "./components/WorkspaceModal";
 import DocumentDropzone from "./components/DocumentDropzone";
@@ -34,26 +31,6 @@ import CitationInspector from "./components/CitationInspector";
 import { ModelsStatus } from "./components/ModelSettingsPanel";
 import SettingsModal, { SettingsTab } from "./components/SettingsModal";
 import TerminalLogsDrawer from "./components/TerminalLogsDrawer";
-import {
-  ChatContainerContent,
-  ChatContainerRoot,
-  ChatContainerScrollAnchor,
-} from "@/components/ui/chat-container";
-import { ScrollButton } from "@/components/ui/scroll-button";
-import {
-  Message,
-  MessageAction,
-  MessageActions,
-  MessageContent,
-} from "@/components/ui/message";
-import {
-  PromptInput,
-  PromptInputAction,
-  PromptInputActions,
-  PromptInputTextarea,
-} from "@/components/ui/prompt-input";
-import { Loader } from "@/components/ui/loader";
-import { Button } from "@/components/ui/button";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import {
   SideNav,
@@ -67,17 +44,25 @@ import {
   type DropdownMenuOption,
 } from "@astryxdesign/core/DropdownMenu";
 import { Button as AstryxButton } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Text } from "@astryxdesign/core/Text";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Selector } from "@astryxdesign/core/Selector";
+import { Markdown } from "@astryxdesign/core/Markdown";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Spinner } from "@astryxdesign/core/Spinner";
 import {
-  Steps,
-  StepsContent,
-  StepsItem,
-  StepsTrigger,
-} from "@/components/ui/steps";
+  ChatComposer,
+  ChatLayout,
+  ChatMessage,
+  ChatMessageBubble,
+  ChatMessageList,
+  ChatMessageMetadata,
+  ChatSystemMessage,
+} from "@astryxdesign/core/Chat";
 
 const API_BASE = "http://localhost:8000";
 
@@ -94,50 +79,31 @@ function AssistantAnswer({
   text,
   citations,
   onSelect,
+  isStreaming,
 }: {
   text: string;
   citations?: Citation[];
   onSelect: (c: Citation) => void;
+  isStreaming?: boolean;
 }) {
   const markdownText = linkifyCitations(text, citations);
   return (
-    <MessageContent
-      markdown
-      className="bg-transparent p-0 text-base leading-relaxed text-slate-800 max-w-none"
-      components={{
-        a: ({ href, children, ...props }) => {
-          if (href?.startsWith("#cite-")) {
-            const idx = Number(href.slice(6));
-            const citation = citations?.find((x) => x.index === idx);
-            if (citation) {
-              return (
-                <button
-                  type="button"
-                  onClick={() => onSelect(citation)}
-                  className="inline align-baseline text-blue-600 hover:text-blue-700 hover:underline font-medium"
-                  title={citation.file_name || citation.title || "Source"}
-                >
-                  {children}
-                </button>
-              );
-            }
+    <Markdown
+      isStreaming={isStreaming}
+      onLinkClick={(href) => {
+        if (href?.startsWith("#cite-")) {
+          const idx = Number(href.slice(6));
+          const citation = citations?.find((x) => x.index === idx);
+          if (citation) {
+            onSelect(citation);
+            return false;
           }
-          return (
-            <a
-              href={href}
-              target="_blank"
-              rel="noreferrer"
-              className="text-blue-600 hover:underline"
-              {...props}
-            >
-              {children}
-            </a>
-          );
-        },
+        }
+        return undefined;
       }}
     >
       {markdownText}
-    </MessageContent>
+    </Markdown>
   );
 }
 
@@ -153,7 +119,7 @@ export default function App() {
 
   // Chat & Retrieval state
   const [input, setInput] = useState("");
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessageData[]>([]);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [statusText, setStatusText] = useState("");
@@ -473,9 +439,10 @@ export default function App() {
   };
 
   // Send message
-  const send = async () => {
-    if (!input.trim() || loading || !activeWorkspace || !activeChat) return;
-    const userQuery = input.trim();
+  const send = async (messageText?: string) => {
+    const rawText = messageText ?? input;
+    if (!rawText.trim() || loading || !activeWorkspace || !activeChat) return;
+    const userQuery = rawText.trim();
     setInput("");
     setMessages((prev) => [...prev, { role: "user", text: userQuery }]);
     setLoading(true);
@@ -969,292 +936,274 @@ export default function App() {
         }
       >
         <VStack gap={0} height="100%" minHeight={0}>
-        {/* Message History */}
-        <ChatContainerRoot className="relative flex-1 min-h-0">
-          <ChatContainerContent className="max-w-3xl mx-auto p-4 sm:p-6 space-y-5">
-            {messages.length === 0 && (
-              <div className="h-full min-h-[50vh] flex flex-col items-center justify-center text-center p-6 text-slate-400">
-                <BookOpen className="w-12 h-12 stroke-[1.5] mb-3 text-slate-300" />
-                <p className="text-sm font-medium text-slate-600">
-                  {activeChat ? activeChat.title || "Start a conversation" : "No conversation yet"}
-                </p>
-                <p className="text-xs max-w-sm mt-1">
-                  Chat freely, or upload documents (paperclip below) to ground answers with citations.
-                  Use <span className="font-medium text-slate-500">Local KB</span> to search your files and
-                  <span className="font-medium text-slate-500"> Memory</span> to remember this chat.
-                </p>
-              </div>
-            )}
-
+        <ChatLayout
+          density="balanced"
+          style={{ height: "100%" }}
+          composer={
+            <ChatComposer
+              value={input}
+              onChange={setInput}
+              onSubmit={(value) => send(value)}
+              placeholder={
+                !activeWorkspace
+                  ? "Ask a question..."
+                  : activeChat?.use_local_knowledge
+                  ? `Ask in "${activeChat.title || "chat"}"...`
+                  : "Chat freely (Local KB off)..."
+              }
+              isDisabled={loading || !activeWorkspace || !activeChat}
+              headerActions={
+                <AstryxButton
+                  label="Upload documents"
+                  icon={<Paperclip size={16} />}
+                  variant="ghost"
+                  size="sm"
+                  isIconOnly
+                  tooltip="Upload documents"
+                  isDisabled={!activeWorkspace}
+                  onClick={() => {
+                    setIsUploadOpen(true);
+                    setUploadMinimized(false);
+                  }}
+                />
+              }
+            />
+          }
+        >
+          <ChatMessageList
+            isStreaming={loading}
+            emptyState={
+              <EmptyState
+                icon={<BookOpen size={32} />}
+                title={
+                  activeChat
+                    ? activeChat.title || "Start a conversation"
+                    : "No conversation yet"
+                }
+                description="Chat freely, or upload documents (paperclip below) to ground answers with citations. Use Local KB to search your files and Memory to remember this chat."
+              />
+            }
+          >
             {messages.map((m, idx) => {
               const isUser = m.role === "user";
-              const isLastAssistant = loading && idx === messages.length - 1 && !isUser;
+              const isLastAssistant =
+                loading && idx === messages.length - 1 && !isUser;
+              const hasSteps =
+                (m.steps && m.steps.length > 0) || Boolean(m.thinking);
 
               return (
-                <Message
+                <ChatMessage
                   key={idx}
-                  className={`flex-col ${isUser ? "items-end" : "items-start"}`}
-                >
-                  <div
-                    className={`max-w-2xl px-4 py-3 rounded-2xl shadow-sm text-base leading-relaxed ${
-                      isUser
-                        ? "bg-blue-600 text-white rounded-br-none"
-                        : "bg-white border border-slate-200 text-slate-800 rounded-bl-none w-full"
-                    }`}
-                  >
-                    {!isUser && m.degraded && (
-                      <div className="flex items-center gap-1 text-xs text-amber-600 mb-2 font-medium bg-amber-50 px-2 py-0.5 rounded border border-amber-200 w-fit">
-                        <AlertCircle className="w-3 h-3" />
-                        <span>Extractive Fallback</span>
-                      </div>
-                    )}
-
-                    {!isUser && ((m.steps && m.steps.length > 0) || m.thinking) && (
-                      <Steps
-                        defaultOpen={!m.text}
-                        className={
-                          m.text
-                            ? "mb-1.5 rounded-lg px-0 py-0.5"
-                            : "mb-3 rounded-xl bg-slate-50/80 border border-slate-200/80 px-3 py-2"
-                        }
-                      >
-                        <StepsTrigger
-                          leftIcon={
-                            isLastAssistant && !m.text ? (
-                              <Loader variant="wave" size="sm" className="text-blue-600" />
-                            ) : (
-                              <Check className="size-3.5 text-emerald-600" />
-                            )
-                          }
-                        >
-                          {isLastAssistant && !m.text ? (
-                            <Loader
-                              variant="text-shimmer"
-                              size="sm"
-                              text={
-                                m.thinking
-                                  ? "Reasoning…"
-                                  : m.steps?.[m.steps.length - 1]?.detail || "Processing…"
+                  sender={m.role}
+                  metadata={
+                    !isUser && !isLastAssistant ? (
+                      <ChatMessageMetadata
+                        footer={
+                          <HStack gap={1} vAlign="center">
+                            <IconButton
+                              label="Copy response"
+                              icon={
+                                copiedIdx === idx ? (
+                                  <Check size={14} />
+                                ) : (
+                                  <Copy size={14} />
+                                )
                               }
-                            />
-                          ) : (
-                            `Processed in ${m.steps?.length || 1} ${(m.steps?.length || 1) === 1 ? "step" : "steps"}`
-                          )}
-                        </StepsTrigger>
-                        <StepsContent>
-                          {(m.steps || []).map((step, sIdx) => (
-                            <StepsItem
-                              key={`${step.stage}-${sIdx}`}
-                              className="text-slate-600"
-                            >
-                              {step.status === "running" ? (
-                                <Loader
-                                  variant="pulse-dot"
-                                  size="sm"
-                                  className="bg-blue-600 shrink-0"
-                                />
-                              ) : (
-                                <Check className="size-3 text-emerald-600 shrink-0" />
-                              )}
-                              <span>{step.detail}</span>
-                            </StepsItem>
-                          ))}
-                          {m.thinking && (
-                            <div className="mt-1.5 rounded-lg bg-white/80 border border-slate-200/70 px-2.5 py-2 text-[11px] leading-relaxed text-slate-600 whitespace-pre-wrap max-h-48 overflow-y-auto font-mono">
-                              {m.thinking}
-                            </div>
-                          )}
-                        </StepsContent>
-                      </Steps>
-                    )}
-
-                    {isUser ? (
-                      <MessageContent className="bg-transparent p-0 text-white whitespace-pre-wrap">
-                        {m.text}
-                      </MessageContent>
-                    ) : isLastAssistant && !m.text ? (
-                      (!m.steps || m.steps.length === 0) && !m.thinking && (
-                        <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-blue-50/90 border border-blue-200 text-blue-800">
-                          <Loader variant="wave" size="sm" className="text-blue-600 shrink-0" />
-                          <div className="flex flex-col">
-                            <Loader
-                              variant="text-shimmer"
+                              variant="ghost"
                               size="sm"
-                              text={statusText || "Processing your request…"}
+                              tooltip="Copy response"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(m.text);
+                                setCopiedIdx(idx);
+                                setTimeout(() => setCopiedIdx(null), 1500);
+                              }}
                             />
-                            <span className="text-[11px] text-blue-600/80">
-                              {activeChat?.use_local_knowledge
-                                ? "Preparing local knowledge search"
-                                : "Preparing direct response"}
-                            </span>
-                          </div>
-                        </div>
-                      )
-                    ) : (
-                      <div>
-                        {m.text ? (
+                            {(m.input_tokens != null ||
+                              m.output_tokens != null) && (
+                              <Text type="supporting" hasTabularNumbers>
+                                {m.input_tokens ?? 0} in ·{" "}
+                                {m.output_tokens ?? 0} out tokens
+                              </Text>
+                            )}
+                          </HStack>
+                        }
+                      />
+                    ) : undefined
+                  }
+                >
+                  {isUser ? (
+                    <ChatMessageBubble>
+                      <Text type="body" style={{ whiteSpace: "pre-wrap" }}>
+                        {m.text}
+                      </Text>
+                    </ChatMessageBubble>
+                  ) : (
+                    <ChatMessageBubble variant="ghost" width="100%">
+                      <VStack gap={2}>
+                        {m.degraded && (
+                          <HStack gap={1} vAlign="center">
+                            <AlertCircle size={12} />
+                            <Text type="supporting">Extractive Fallback</Text>
+                          </HStack>
+                        )}
+
+                        {hasSteps && (
+                          <Collapsible
+                            defaultIsOpen={!m.text}
+                            trigger={
+                              <HStack gap={1} vAlign="center">
+                                {isLastAssistant && !m.text ? (
+                                  <Spinner size="sm" aria-label="Thinking" />
+                                ) : (
+                                  <Check size={14} />
+                                )}
+                                {isLastAssistant && !m.text ? (
+                                  <Text type="supporting">
+                                    {m.thinking
+                                      ? "Reasoning…"
+                                      : m.steps?.[m.steps.length - 1]
+                                          ?.detail || "Processing…"}
+                                  </Text>
+                                ) : (
+                                  <Text type="supporting">
+                                    {`Processed in ${m.steps?.length || 1} ${
+                                      (m.steps?.length || 1) === 1
+                                        ? "step"
+                                        : "steps"
+                                    }`}
+                                  </Text>
+                                )}
+                              </HStack>
+                            }
+                          >
+                            <VStack gap={1} paddingBlockStart={1}>
+                              {(m.steps || []).map((step, sIdx) => (
+                                <HStack
+                                  key={`${step.stage}-${sIdx}`}
+                                  gap={1}
+                                  vAlign="center"
+                                >
+                                  {step.status === "running" ? (
+                                    <Spinner
+                                      size="sm"
+                                      aria-label="Running step"
+                                    />
+                                  ) : (
+                                    <Check size={14} />
+                                  )}
+                                  <Text type="supporting">
+                                    {step.detail}
+                                  </Text>
+                                </HStack>
+                              ))}
+                              {m.thinking && (
+                                <Text
+                                  type="supporting"
+                                  style={{
+                                    whiteSpace: "pre-wrap",
+                                    maxHeight: 192,
+                                    overflowY: "auto",
+                                  }}
+                                >
+                                  {m.thinking}
+                                </Text>
+                              )}
+                            </VStack>
+                          </Collapsible>
+                        )}
+
+                        {isLastAssistant && !m.text ? (
+                          !hasSteps && (
+                            <HStack gap={2} vAlign="center">
+                              <Spinner size="sm" aria-label="Processing" />
+                              <VStack gap={0}>
+                                <Text type="body">
+                                  {statusText ||
+                                    "Processing your request…"}
+                                </Text>
+                                <Text type="supporting">
+                                  {activeChat?.use_local_knowledge
+                                    ? "Preparing local knowledge search"
+                                    : "Preparing direct response"}
+                                </Text>
+                              </VStack>
+                            </HStack>
+                          )
+                        ) : m.text ? (
                           <AssistantAnswer
                             text={m.text}
                             citations={m.citations}
                             onSelect={setActiveCitation}
+                            isStreaming={isLastAssistant}
                           />
                         ) : (
-                          <p className="text-sm italic text-slate-400">
+                          <Text type="supporting">
                             No text response was recorded for this turn.
-                          </p>
+                          </Text>
                         )}
-                        {isLastAssistant && (
-                          <span className="inline-block w-1.5 h-4 ml-1 bg-blue-500 animate-pulse align-middle" />
-                        )}
-                      </div>
-                    )}
 
-                    {/* Citations List */}
-                    {!isUser &&
-                      showCitations &&
-                      m.citations &&
-                      m.citations.length > 0 && (
-                        <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap gap-1.5 items-center">
-                          <span className="text-[11px] font-semibold text-slate-400 mr-1 flex items-center gap-1">
-                            <Sparkles className="w-3 h-3 text-blue-500" />
-                            Sources:
-                          </span>
-                          {m.citations.map((c) => {
-                            const isSelected = activeCitation?.index === c.index;
-                            const labelParts = [c.file_name || c.title || (c.is_web ? "Web" : "Doc")];
-                            if (c.page_number != null) labelParts.push(`p.${c.page_number}`);
-                            else if (c.section) labelParts.push(`§ ${c.section}`);
-
-                            return (
-                              <button
-                                key={c.index}
-                                type="button"
-                                onClick={() => setActiveCitation(c)}
-                                className={`px-2 py-0.5 rounded text-xs font-mono transition-all flex items-center gap-1 border ${
-                                  isSelected
-                                    ? "bg-blue-600 text-white border-blue-600 shadow-sm"
-                                    : c.is_web
-                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
-                                    : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 hover:border-slate-300"
-                                }`}
-                              >
-                                {c.is_web ? <Globe className="w-2.5 h-2.5 text-emerald-600" /> : null}
-                                <span className="font-bold text-[10px]">[{c.index}]</span>
-                                <span className="max-w-[140px] truncate">{labelParts.join(" ")}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                  </div>
-
-                  {!isUser && !isLastAssistant && (
-                    <MessageActions className="px-1 pt-0.5">
-                      <MessageAction tooltip="Copy response">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-slate-400 hover:text-slate-700"
-                          aria-label="Copy response"
-                          onClick={() => {
-                            navigator.clipboard?.writeText(m.text);
-                            setCopiedIdx(idx);
-                            setTimeout(() => setCopiedIdx(null), 1500);
-                          }}
-                        >
-                          {copiedIdx === idx ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-600" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
+                        {showCitations &&
+                          m.citations &&
+                          m.citations.length > 0 && (
+                            <VStack gap={1}>
+                              <HStack gap={1} vAlign="center">
+                                <Sparkles size={12} />
+                                <Text type="supporting">Sources:</Text>
+                              </HStack>
+                              <HStack gap={1} wrap="wrap">
+                                {m.citations.map((c) => {
+                                  const isSelected =
+                                    activeCitation?.index === c.index;
+                                  const labelParts = [
+                                    c.file_name ||
+                                      c.title ||
+                                      (c.is_web ? "Web" : "Doc"),
+                                  ];
+                                  if (c.page_number != null)
+                                    labelParts.push(`p.${c.page_number}`);
+                                  else if (c.section)
+                                    labelParts.push(`§ ${c.section}`);
+                                  return (
+                                    <AstryxButton
+                                      key={c.index}
+                                      label={`[${c.index}] ${labelParts.join(" ")}`}
+                                      icon={
+                                        c.is_web ? (
+                                          <Globe size={12} />
+                                        ) : undefined
+                                      }
+                                      size="sm"
+                                      variant={
+                                        isSelected ? "primary" : "secondary"
+                                      }
+                                      onClick={() => setActiveCitation(c)}
+                                    />
+                                  );
+                                })}
+                              </HStack>
+                            </VStack>
                           )}
-                        </Button>
-                      </MessageAction>
-                      {(m.input_tokens != null || m.output_tokens != null) && (
-                        <span className="text-[10px] font-mono text-slate-400">
-                          {m.input_tokens ?? 0} in · {m.output_tokens ?? 0} out tokens
-                        </span>
-                      )}
-                    </MessageActions>
+                      </VStack>
+                    </ChatMessageBubble>
                   )}
-                </Message>
+                </ChatMessage>
               );
             })}
 
-            {loading && messages.length > 0 && messages[messages.length - 1].role === "user" && (
-              <div className="flex items-center gap-2.5 py-2">
-                <Loader variant="typing" size="sm" />
-                <span className="text-xs text-slate-400">{statusText || "Thinking…"}</span>
-              </div>
-            )}
-
-            <ChatContainerScrollAnchor />
-          </ChatContainerContent>
-
-          <div className="pointer-events-none sticky bottom-3 left-0 right-0 flex justify-center z-10">
-            <ScrollButton className="pointer-events-auto shadow-md bg-white hover:bg-slate-50 border-slate-200 text-slate-700" />
-          </div>
-        </ChatContainerRoot>
-
-        {/* Input Bar */}
-        <footer className="p-3 sm:p-4 border-t bg-white">
-          <div className="max-w-3xl mx-auto">
-            <PromptInput
-              value={input}
-              onValueChange={setInput}
-              isLoading={loading}
-              disabled={loading || !activeWorkspace || !activeChat}
-              onSubmit={() => {
-                if (!loading && input.trim() && activeWorkspace && activeChat) {
-                  send();
-                }
-              }}
-              className="border-slate-200 bg-slate-50/50 focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent"
-            >
-              <PromptInputTextarea
-                placeholder={
-                  !activeWorkspace
-                    ? "Ask a question..."
-                    : activeChat?.use_local_knowledge
-                    ? `Ask in "${activeChat.title || "chat"}"...`
-                    : "Chat freely (Local KB off)..."
-                }
-                className="text-sm text-slate-800 placeholder:text-slate-400"
-              />
-              <PromptInputActions className="justify-between pt-2">
-                <PromptInputAction tooltip="Upload documents">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => {
-                      setIsUploadOpen(true);
-                      setUploadMinimized(false);
-                    }}
-                    disabled={!activeWorkspace}
-                    aria-label="Upload documents"
-                    className="h-8 w-8 rounded-full border-slate-200 text-slate-600 hover:bg-slate-100"
-                  >
-                    <Paperclip className="w-4 h-4" />
-                  </Button>
-                </PromptInputAction>
-
-                <PromptInputAction tooltip={loading ? "Generating response…" : "Send message"}>
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={loading || !input.trim() || !activeWorkspace || !activeChat}
-                    onClick={() => send()}
-                    className="h-8 rounded-full px-3.5 bg-blue-600 text-white hover:bg-blue-700"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Ask</span>
-                  </Button>
-                </PromptInputAction>
-              </PromptInputActions>
-            </PromptInput>
-          </div>
-        </footer>
+            {loading &&
+              messages.length > 0 &&
+              messages[messages.length - 1].role === "user" && (
+                <ChatSystemMessage>
+                  <HStack gap={2} vAlign="center">
+                    <Spinner size="sm" aria-label="Thinking" />
+                    <Text type="supporting">
+                      {statusText || "Thinking…"}
+                    </Text>
+                  </HStack>
+                </ChatSystemMessage>
+              )}
+          </ChatMessageList>
+        </ChatLayout>
         </VStack>
       </AppShell>
 
