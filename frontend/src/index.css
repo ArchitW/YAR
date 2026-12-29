@@ -1,8 +1,18 @@
-@tailwind base;
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "@astryxdesign/theme-neutral/theme.css";
+@import "@astryxdesign/theme-neutral/fonts.css";
+
+@layer tw-preflight {
+  @tailwind base;
+}
+
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
+/* Legacy shadcn/Tailwind theme stays in the reset layer during migration so it
+ * never overrides Astryx component or theme layers. */
+@layer reset {
   :root {
     --background: 0 0% 100%;
     --foreground: 222.2 47.4% 11.2%;
@@ -26,11 +36,19 @@
     --radius: 0.75rem;
   }
 
+  :where(html:not([data-theme])) {
+    color-scheme: light;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
   * {
     @apply border-border;
   }
 
   body {
-    @apply bg-background text-foreground antialiased font-sans;
+    @apply bg-background text-foreground font-sans antialiased;
   }
 }
