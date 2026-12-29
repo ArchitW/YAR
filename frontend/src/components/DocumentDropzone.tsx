@@ -1,5 +1,14 @@
-import { useState, useRef } from "react";
-import { UploadCloud, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { CheckCircle2, AlertCircle } from "lucide-react";
+import { FileInput } from "@astryxdesign/core/FileInput";
+import { VStack } from "@astryxdesign/core/VStack";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Text } from "@astryxdesign/core/Text";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { Spinner } from "@astryxdesign/core/Spinner";
 
 interface DocumentDropzoneProps {
   workspaceId: number;
@@ -42,37 +51,9 @@ export default function DocumentDropzone({
   onUploadSuccess,
   indexToMaster = false,
 }: DocumentDropzoneProps) {
-  const [isDragging, setIsDragging] = useState(false);
   const [jobs, setJobs] = useState<FileJob[]>([]);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-  };
-
-  const handleDrop = async (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-    const files = Array.from(e.dataTransfer.files);
-    if (files.length > 0) await uploadFiles(files);
-  };
-
-  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      const files = Array.from(e.target.files);
-      await uploadFiles(files);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    }
-  };
+  const [selectedFiles, setSelectedFiles] = useState<File[] | null>(null);
 
   const updateJob = (jobId: string, updater: (prev: FileJob) => FileJob) => {
     setJobs((prev) => prev.map((j) => (j.id === jobId ? updater(j) : j)));
@@ -193,6 +174,14 @@ export default function DocumentDropzone({
     }
   };
 
+  const handleFileSelect = async (files: File | File[] | null) => {
+    const list = !files ? [] : Array.isArray(files) ? files : [files];
+    if (list.length === 0) return;
+    setSelectedFiles(list);
+    await uploadFiles(list);
+    setSelectedFiles(null);
+  };
+
   const overall = jobs.length
     ? Math.round(jobs.reduce((s, j) => s + j.progress, 0) / jobs.length)
     : 0;
@@ -201,126 +190,90 @@ export default function DocumentDropzone({
   const running = jobs.some((j) => j.currentStage !== "complete" && j.currentStage !== "error");
 
   return (
-    <div className="w-full space-y-3">
-      <div
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        onClick={() => fileInputRef.current?.click()}
-        className={`relative flex flex-col items-center justify-center p-5 border-2 border-dashed rounded-xl cursor-pointer transition-all duration-150 ${
-          isDragging
-            ? "border-blue-500 bg-blue-50/50 scale-[0.99]"
-            : "border-slate-200 bg-slate-50/50 hover:bg-slate-100/60 hover:border-slate-300"
-        }`}
-      >
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          onChange={handleFileSelect}
-          className="hidden"
-          aria-label="Upload documents"
-        />
+    <VStack gap={3} width="100%">
+      <FileInput
+        label="Upload documents"
+        description={`Click to upload or drag and drop. Multi-page documents, spreadsheets, text, and images (${SUPPORTED_FORMATS.join(", ")}).`}
+        mode="dropzone"
+        isMultiple
+        value={selectedFiles}
+        onChange={handleFileSelect}
+        width="100%"
+      />
 
-        <div className="flex flex-col items-center justify-center text-center">
-          <div className="w-9 h-9 rounded-full bg-blue-50 flex items-center justify-center mb-2 text-blue-600">
-            <UploadCloud className="w-4 h-4" />
-          </div>
-          <p className="text-xs font-medium text-slate-700">
-            <span className="text-blue-600 font-semibold">Click to upload</span> or drag and drop
-          </p>
-          <p className="text-[11px] text-slate-400 mt-0.5">
-            Multi-page documents, spreadsheets, text, and images
-          </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-1 mt-2">
-            {SUPPORTED_FORMATS.map((fmt) => (
-              <span
-                key={fmt}
-                className="px-1.5 py-0.5 text-[10px] font-mono font-medium bg-white text-slate-500 rounded border border-slate-200"
-              >
-                {fmt}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Upload queue — single panel, one row per file */}
       {jobs.length > 0 && (
-        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-          <div className="flex items-center justify-between px-3 py-2 bg-slate-50/60 border-b border-slate-100">
-            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Upload queue ({jobs.length})
-            </span>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-mono tabular-nums text-slate-500">{overall}%</span>
-              {allDone && (
-                <button
-                  type="button"
-                  onClick={() => setJobs([])}
-                  className="text-[11px] text-slate-400 hover:text-slate-600"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-          </div>
+        <Card padding={3}>
+          <VStack gap={3}>
+            <HStack hAlign="between" vAlign="center" gap={2}>
+              <Text type="supporting" weight="semibold">
+                Upload queue ({jobs.length})
+              </Text>
+              <HStack gap={2} vAlign="center">
+                <Text type="supporting" hasTabularNumbers>
+                  {overall}%
+                </Text>
+                {allDone && (
+                  <Button
+                    label="Clear"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setJobs([])}
+                  />
+                )}
+              </HStack>
+            </HStack>
 
-          {running && (
-            <div className="h-1 bg-blue-100">
-              <div
-                className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-300"
-                style={{ width: `${overall}%` }}
+            {running && (
+              <ProgressBar
+                label="Overall upload progress"
+                isLabelHidden
+                value={overall}
+                max={100}
               />
-            </div>
-          )}
+            )}
 
-          <ul className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
-            {jobs.map((job) => {
-              const isDone = job.currentStage === "complete";
-              const isError = job.currentStage === "error";
-              const stageLabel = PIPELINE_STEPS.find((s) => s.key === job.currentStage)?.label;
-              const detail = job.stageDetails[job.currentStage as StageKey];
+            <List density="compact" hasDividers>
+              {jobs.map((job) => {
+                const isDone = job.currentStage === "complete";
+                const isError = job.currentStage === "error";
+                const stageLabel = PIPELINE_STEPS.find(
+                  (s) => s.key === job.currentStage
+                )?.label;
+                const detail =
+                  job.stageDetails[job.currentStage as StageKey];
 
-              return (
-                <li key={job.id} className="px-3 py-2">
-                  <div className="flex items-center gap-2">
-                    {isDone ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
-                    ) : isError ? (
-                      <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <Loader2 className="w-3.5 h-3.5 text-blue-600 animate-spin shrink-0" aria-hidden="true" />
-                    )}
-                    <span className="text-xs font-medium text-slate-800 truncate flex-1">{job.name}</span>
-                    <span className="text-[10px] font-mono tabular-nums text-slate-400 shrink-0">
-                      {formatBytes(job.sizeBytes)} · {job.progress}%
-                    </span>
-                  </div>
+                const description = isError
+                  ? job.error || "Ingestion failed"
+                  : isDone
+                  ? job.summary
+                  : `${stageLabel ?? ""}${detail ? ` — ${detail}` : "…"}`;
 
-                  {isError ? (
-                    <p className="mt-1 pl-5 text-[11px] text-rose-700 break-words leading-snug">
-                      {job.error || "Ingestion failed"}
-                    </p>
-                  ) : isDone ? (
-                    job.summary && (
-                      <p className="mt-1 pl-5 text-[11px] text-emerald-700 break-words leading-snug">
-                        {job.summary}
-                      </p>
-                    )
-                  ) : (
-                    <p className="mt-1 pl-5 text-[11px] text-slate-500 truncate">
-                      {stageLabel}
-                      {detail ? ` — ${detail}` : "…"}
-                    </p>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+                return (
+                  <ListItem
+                    key={job.id}
+                    label={job.name}
+                    description={description}
+                    startContent={
+                      isDone ? (
+                        <CheckCircle2 size={14} aria-hidden="true" />
+                      ) : isError ? (
+                        <AlertCircle size={14} aria-hidden="true" />
+                      ) : (
+                        <Spinner size="sm" aria-label="Uploading" />
+                      )
+                    }
+                    endContent={
+                      <Text type="supporting" hasTabularNumbers>
+                        {formatBytes(job.sizeBytes)} · {job.progress}%
+                      </Text>
+                    }
+                  />
+                );
+              })}
+            </List>
+          </VStack>
+        </Card>
       )}
-    </div>
+    </VStack>
   );
 }
