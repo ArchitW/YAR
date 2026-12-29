@@ -1,4 +1,0 @@
-/* Cascade layer order for Tailwind v3 + Astryx coexistence.
- * Must be imported before index.css so Astryx component styles win over
- * Tailwind preflight while unlayered legacy utilities still win locally. */
-@layer reset, tw-preflight, astryx-base, astryx-theme;
