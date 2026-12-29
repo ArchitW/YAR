@@ -1,6 +1,11 @@
 services:
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        PREFETCH_MODELS: ${PREFETCH_MODELS:-true}
+        EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
+        RERANKER_MODEL: ${RERANKER_MODEL:-cross-encoder/ettin-reranker-17m-v1}
     ports:
       - "8000:8000"
     environment:
@@ -34,7 +39,12 @@ services:
         condition: service_healthy
 
   worker:
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        PREFETCH_MODELS: ${PREFETCH_MODELS:-true}
+        EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
+        RERANKER_MODEL: ${RERANKER_MODEL:-cross-encoder/ettin-reranker-17m-v1}
     command: ["celery", "-A", "app.core.celery_app.celery_app", "worker", "--loglevel=info"]
     environment:
       DATABASE_URL: postgresql+psycopg://yar:yar@postgres:5432/yar

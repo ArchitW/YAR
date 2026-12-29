@@ -128,6 +128,62 @@ def embed_sparse(text: str) -> Dict[str, List[Any]]:
     }
 
 
+LATE_CHUNK_MAX_TOKENS = 8192
+
+
+def _normalize_offsets(raw_offsets: Any) -> list[tuple[int, int]]:
+    """Normalize batch/tensor offset mappings to a flat list of (start, end) char pairs."""
+    if hasattr(raw_offsets, "tolist"):
+        raw_offsets = raw_offsets.tolist()
+    if not raw_offsets:
+        return []
+    first = raw_offsets[0]
+    if isinstance(first, (list, tuple)) and first and isinstance(first[0], (list, tuple)):
+        raw_offsets = first
+    return [(int(s), int(e)) for s, e in raw_offsets]
+
+
+def _locate_chunk_spans(
+    full_text: str, chunks: List[str], search_chunks: List[str]
+) -> list[tuple[int, int] | None]:
+    """Locate each chunk in document order, handling repeated chunk text."""
+    spans: list[tuple[int, int] | None] = []
+    cursor = 0
+    for i, chunk in enumerate(chunks):
+        ref = search_chunks[i] if i < len(search_chunks) else chunk
+        if not ref:
+            spans.append(None)
+            continue
+        start = full_text.find(ref, cursor)
+        if start == -1:
+            start = full_text.find(ref)
+        if start == -1:
+            spans.append(None)
+            continue
+        end = start + len(ref)
+        spans.append((start, end))
+        cursor = end
+    return spans
+
+
+def _build_windows(
+    offsets: list[tuple[int, int]], window_tokens: int, stride: int
+) -> list[tuple[int, int, int, int]]:
+    """Build overlapping token windows as (start_token, end_token, char_start, char_end)."""
+    windows: list[tuple[int, int, int, int]] = []
+    total = len(offsets)
+    start = 0
+    while start < total:
+        end = min(start + window_tokens, total)
+        filled = [span for span in offsets[start:end] if span[1] > span[0]]
+        if filled:
+            windows.append((start, end, filled[0][0], filled[-1][1]))
+        if end >= total:
+            break
+        start += stride
+    return windows
+
+
 def embed_late_chunks(
     full_text: str,
     chunks: List[str],
@@ -135,11 +191,11 @@ def embed_late_chunks(
 ) -> List[List[float]]:
     """Late Chunking (Jina AI / BGE-M3 attention-span pooling architecture).
 
-    Encodes the full document in a single forward pass through the transformer
-    so every token attends across the entire document context window (up to 8,192 tokens).
-    Then pools the token embeddings within each chunk's span into a normalized dense vector.
-
-    Falls back cleanly to standard batched embed(chunks) if token slicing is unavailable.
+    Splits the document into overlapping token windows (up to the model context
+    limit) so long documents keep full cross-window attention coverage. Each
+    chunk is pooled within the window that contains its character span; chunks
+    whose span cannot be located or covered fall back to batched standard
+    embed() instead of silently receiving another chunk's embedding.
     """
     if not chunks:
         return []
@@ -159,55 +215,109 @@ def embed_late_chunks(
         if tokenizer is None or transformer_module is None:
             return embed(chunks)
 
-        # Tokenize entire document with offset mapping (cap to the model's max length).
-        model_max = getattr(tokenizer, "model_max_length", 8192) or 8192
-        max_len = min(8192, int(model_max))
-        inputs = tokenizer(
+        # Tokenize the full document with offsets (no truncation) to map windows.
+        full_inputs = tokenizer(
             full_text,
-            return_tensors="pt",
             return_offsets_mapping=True,
-            truncation=True,
-            max_length=max_len,
+            add_special_tokens=False,
+            truncation=False,
         )
-        offsets = inputs["offset_mapping"][0].tolist()
-        model_inputs = {k: v.to(device) for k, v in inputs.items() if k != "offset_mapping"}
+        offsets = _normalize_offsets(full_inputs["offset_mapping"])
+        if not offsets:
+            return embed(chunks)
 
-        with torch.inference_mode():
-            out = transformer_module.auto_model(**model_inputs)
-            token_embeds = out.last_hidden_state[0]  # shape: (seq_len, hidden_dim)
+        try:
+            model_max = int(getattr(tokenizer, "model_max_length", LATE_CHUNK_MAX_TOKENS) or LATE_CHUNK_MAX_TOKENS)
+        except (TypeError, ValueError):
+            model_max = LATE_CHUNK_MAX_TOKENS
+        if model_max <= 0 or model_max > 100_000:
+            model_max = LATE_CHUNK_MAX_TOKENS
+        max_len = max(64, min(LATE_CHUNK_MAX_TOKENS, model_max))
+        window_tokens = max(32, max_len - 2)
+        stride = max(1, window_tokens // 2)
+        windows = _build_windows(offsets, window_tokens, stride)
+        if not windows:
+            return embed(chunks)
 
-        chunk_embeddings: list[list[float] | None] = [None] * len(chunks)
+        spans = _locate_chunk_spans(full_text, chunks, search_chunks)
+        assignments: dict[int, list[int]] = {}
         fallback_indices: list[int] = []
-        for i, chunk in enumerate(chunks):
-            ref_chunk = search_chunks[i] if i < len(search_chunks) else chunk
-            c_start = full_text.find(ref_chunk)
-            if c_start == -1:
+        for i, span in enumerate(spans):
+            if span is None:
                 fallback_indices.append(i)
                 continue
-            c_end = c_start + len(ref_chunk)
+            c_start, c_end = span
+            window_index = next(
+                (
+                    wi
+                    for wi, (_, _, win_start, win_end) in enumerate(windows)
+                    if win_start <= c_start and c_end <= win_end
+                ),
+                None,
+            )
+            if window_index is None:
+                fallback_indices.append(i)
+            else:
+                assignments.setdefault(window_index, []).append(i)
 
-            # Locate token indices that overlap the chunk character span
-            tok_indices = [
-                idx for idx, (s, e) in enumerate(offsets) if e > c_start and s < c_end
-            ]
-            if tok_indices:
+        chunk_embeddings: list[list[float] | None] = [None] * len(chunks)
+        for window_index, chunk_indices in sorted(assignments.items()):
+            win_start_char, win_end_char = windows[window_index][2], windows[window_index][3]
+            sub_text = full_text[win_start_char:win_end_char]
+            win_inputs = tokenizer(
+                sub_text,
+                return_tensors="pt",
+                return_offsets_mapping=True,
+                truncation=True,
+                max_length=max_len,
+            )
+            win_offsets = _normalize_offsets(win_inputs["offset_mapping"])
+            model_inputs = {
+                k: (v.to(device) if hasattr(v, "to") else torch.tensor(v, device=device))
+                for k, v in win_inputs.items()
+                if k != "offset_mapping"
+            }
+            with torch.inference_mode():
+                out = transformer_module.auto_model(**model_inputs)
+                token_embeds = out.last_hidden_state[0]
+            global_offsets = [(s + win_start_char, e + win_start_char) for s, e in win_offsets]
+
+            for i in chunk_indices:
+                c_start, c_end = spans[i]
+                tok_indices = [
+                    idx
+                    for idx, (s, e) in enumerate(global_offsets)
+                    if e > s and e > c_start and s < c_end
+                ]
+                if not tok_indices:
+                    fallback_indices.append(i)
+                    continue
+                first_start = global_offsets[tok_indices[0]][0]
+                last_end = global_offsets[tok_indices[-1]][1]
+                if first_start > c_start or last_end < c_end:
+                    # The re-tokenized window truncated or missed part of the span.
+                    fallback_indices.append(i)
+                    continue
                 span_embeds = token_embeds[tok_indices[0] : tok_indices[-1] + 1]
                 pooled = span_embeds.mean(dim=0)
                 norm = torch.nn.functional.normalize(pooled, p=2, dim=0)
                 chunk_embeddings[i] = norm.cpu().tolist()
-            else:
-                fallback_indices.append(i)
 
         if fallback_indices:
             fallback_vecs = embed([chunks[i] for i in fallback_indices], batch_size=32)
             for idx, vec in zip(fallback_indices, fallback_vecs):
                 chunk_embeddings[idx] = vec
 
-        return [vec for vec in chunk_embeddings if vec is not None]
-    except Exception as exc:
-        import logging
+        missing = [i for i, vec in enumerate(chunk_embeddings) if vec is None]
+        if missing:
+            missing_vecs = embed([chunks[i] for i in missing], batch_size=32)
+            for idx, vec in zip(missing, missing_vecs):
+                chunk_embeddings[idx] = vec
 
-        logging.getLogger(__name__).warning(
-            "Late chunking forward pass failed (%s); using standard embed()", exc
-        )
+        result = [vec for vec in chunk_embeddings if vec is not None]
+        if len(result) != len(chunks):
+            raise RuntimeError("late chunking produced incomplete embeddings")
+        return result
+    except Exception as exc:
+        logger.warning("Late chunking forward pass failed (%s); using standard embed()", exc)
         return embed(chunks)

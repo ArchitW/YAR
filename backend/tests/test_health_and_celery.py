@@ -111,6 +111,27 @@ def test_liveness_probe(client):
     assert res.json() == {"status": "ok"}
 
 
+def test_latency_metrics_endpoint(client):
+    from app.core.metrics import record_stage, reset_metrics
+
+    reset_metrics()
+    try:
+        for value in range(1, 11):
+            record_stage("retrieval.embed_ms", float(value))
+        res = client.get("/health/metrics")
+        assert res.status_code == 200
+        data = res.json()
+        assert data["window_size"] >= 100
+        summary = data["stages"]["retrieval.embed_ms"]
+        assert summary["count"] == 10
+        assert summary["p50_ms"] == 5.0
+        assert summary["p99_ms"] == 10.0
+        assert "compute" in data
+        assert data["retrieval"]["mode"] in ("local", "server")
+    finally:
+        reset_metrics()
+
+
 # ---------------------------------------------------------------------------
 # 2. Celery Worker Task Tests
 # ---------------------------------------------------------------------------

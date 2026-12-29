@@ -7,6 +7,7 @@ from qdrant_client import QdrantClient
 from qdrant_client.models import FieldCondition, Filter, MatchValue, SparseVector
 
 from ..core.config import get_qdrant_client, reranker_settings
+from ..core.metrics import record_stage
 from ..services.embeddings import embed, embed_sparse
 from ..services.reranker import rerank
 
@@ -197,6 +198,10 @@ def retrieve(
         cands = rerank(search_query, cands[: rr["top_k"]])
         rerank_ms = (time.perf_counter() - t0) * 1000.0
     total_ms = (time.perf_counter() - t_start) * 1000.0
+    record_stage("retrieval.embed_ms", embed_ms)
+    record_stage("retrieval.qdrant_ms", qdrant_ms)
+    record_stage("retrieval.rerank_ms", rerank_ms)
+    record_stage("retrieval.total_ms", total_ms)
     logger.info(
         "retrieve workspace=%s mode=%s hits=%d embed_ms=%.1f qdrant_ms=%.1f rerank_ms=%.1f total_ms=%.1f",
         workspace_id,

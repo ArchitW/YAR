@@ -21,6 +21,7 @@ from ..core.config import (
 )
 from ..core.database import get_db
 from ..core.log_stream import log_stream_handler
+from ..core.metrics import metrics_snapshot
 
 router = APIRouter(prefix="/health", tags=["health"])
 
@@ -95,6 +96,16 @@ def health_check(response: Response, db: Session = Depends(get_db)) -> dict[str,
 def liveness_probe() -> dict[str, str]:
     """Basic liveness probe checking if the HTTP server is responsive."""
     return {"status": "ok"}
+
+
+@router.get("/metrics")
+def latency_metrics() -> dict[str, Any]:
+    """Return bounded per-stage latency percentiles for retrieval, chat, and ingest."""
+    return {
+        **metrics_snapshot(),
+        "compute": compute_info(),
+        "retrieval": {"mode": qdrant_mode()},
+    }
 
 
 @router.get("/logs")

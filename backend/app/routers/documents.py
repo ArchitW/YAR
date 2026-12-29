@@ -4,6 +4,7 @@ import logging
 import os
 import re
 import shutil
+import time
 import uuid
 from typing import Any, Iterator
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, UploadFile, File, status
@@ -24,6 +25,7 @@ from qdrant_client.models import (
 )
 from ..core.database import get_db
 from ..core.config import UPLOAD_DIR, get_qdrant_client, qdrant_mode
+from ..core.metrics import record_stage
 from ..core.middleware import get_request_trace_id
 from ..models.document import Document
 from ..services.audit import AuditService
@@ -191,11 +193,13 @@ def index_document_file(
     trace_id: str | None = None,
 ) -> int:
     """Extract, sanitize, chunk, embed, and upsert an uploaded document into Qdrant."""
+    t0 = time.perf_counter()
     try:
         text = extract_text(file_path, content_type)
     except Exception:
         logger.exception("Failed to extract text from %s", doc.name)
         text = ""
+    record_stage("ingest.extract_ms", (time.perf_counter() - t0) * 1000.0)
 
     pdf_blocks = []
     is_pdf = (content_type == "application/pdf") or (doc.name and doc.name.lower().endswith(".pdf"))
@@ -238,7 +242,9 @@ def index_document_file(
         return 0
 
     ensure_collection()
+    t0 = time.perf_counter()
     hier_items = hierarchical_chunk(text)
+    record_stage("ingest.chunk_ms", (time.perf_counter() - t0) * 1000.0)
     if not hier_items:
         hier_items = [
             {
@@ -254,7 +260,9 @@ def index_document_file(
 
     chunks = [item["child_text"] for item in hier_items]
     ctx_chunks = [f"Document: {doc.name}\n\n{chunk}" for chunk in chunks]
+    t0 = time.perf_counter()
     dense_vecs = embed_late_chunks(text, ctx_chunks, original_chunks=chunks)
+    record_stage("ingest.embed_ms", (time.perf_counter() - t0) * 1000.0)
     points = []
     for item, ctx_chunk, dvec in zip(hier_items, ctx_chunks, dense_vecs):
         meta = parse_chunk_metadata(item["child_text"])
@@ -287,7 +295,9 @@ def index_document_file(
                 "timestamp": None,
             },
         ))
+    t0 = time.perf_counter()
     qdrant.upsert(COLLECTION, points=points)
+    record_stage("ingest.upsert_ms", (time.perf_counter() - t0) * 1000.0)
     return len(points)
 
 
@@ -309,7 +319,9 @@ def reindex_document(db: Session, doc: Document, trace_id: str | None = None) ->
         return 0
 
     ensure_collection()
+    t0 = time.perf_counter()
     hier_items = hierarchical_chunk(text)
+    record_stage("ingest.chunk_ms", (time.perf_counter() - t0) * 1000.0)
     if not hier_items:
         hier_items = [
             {
@@ -325,7 +337,9 @@ def reindex_document(db: Session, doc: Document, trace_id: str | None = None) ->
 
     chunks = [item["child_text"] for item in hier_items]
     ctx_chunks = [f"Document: {doc.name}\n\n{chunk}" for chunk in chunks]
+    t0 = time.perf_counter()
     dense_vecs = embed_late_chunks(text, ctx_chunks, original_chunks=chunks)
+    record_stage("ingest.embed_ms", (time.perf_counter() - t0) * 1000.0)
     points = []
     for item, ctx_chunk, dvec in zip(hier_items, ctx_chunks, dense_vecs):
         meta = parse_chunk_metadata(item["child_text"])
@@ -357,7 +371,9 @@ def reindex_document(db: Session, doc: Document, trace_id: str | None = None) ->
                 "timestamp": None,
             },
         ))
+    t0 = time.perf_counter()
     qdrant.upsert(COLLECTION, points=points)
+    record_stage("ingest.upsert_ms", (time.perf_counter() - t0) * 1000.0)
     doc.status = "indexed"
     db.commit()
     return len(points)
@@ -410,11 +426,13 @@ def upload_document(
         if response is not None:
             response.status_code = status.HTTP_202_ACCEPTED
         return doc
+    t0 = time.perf_counter()
     try:
         text = extract_text(dest, file.content_type)
     except Exception:
         logger.exception("Failed to extract text from %s", file.filename)
         text = ""
+    record_stage("ingest.extract_ms", (time.perf_counter() - t0) * 1000.0)
 
     pdf_blocks = []
     is_pdf = (file.content_type == "application/pdf") or (file.filename and file.filename.lower().endswith(".pdf"))
@@ -464,7 +482,9 @@ def upload_document(
 
     if text:
         ensure_collection()
+        t0 = time.perf_counter()
         hier_items = hierarchical_chunk(text)
+        record_stage("ingest.chunk_ms", (time.perf_counter() - t0) * 1000.0)
         if not hier_items:
             hier_items = [
                 {
@@ -480,7 +500,9 @@ def upload_document(
 
         chunks = [item["child_text"] for item in hier_items]
         ctx_chunks = [f"Document: {file.filename}\n\n{chunk}" for chunk in chunks]
+        t0 = time.perf_counter()
         dense_vecs = embed_late_chunks(text, ctx_chunks, original_chunks=chunks)
+        record_stage("ingest.embed_ms", (time.perf_counter() - t0) * 1000.0)
         points = []
         for i, (item, ctx_chunk, dvec) in enumerate(zip(hier_items, ctx_chunks, dense_vecs)):
             meta = parse_chunk_metadata(item["child_text"])
@@ -513,7 +535,9 @@ def upload_document(
                     "timestamp": None,
                 },
             ))
+        t0 = time.perf_counter()
         qdrant.upsert(COLLECTION, points=points)
+        record_stage("ingest.upsert_ms", (time.perf_counter() - t0) * 1000.0)
     return doc
 
 
@@ -551,11 +575,13 @@ def upload_document_stream(
                 "detail": f"Received {filename} ({size:,} bytes)",
             })
 
+            t0 = time.perf_counter()
             try:
                 text = extract_text(dest, content_type)
             except Exception:
                 logger.exception("Failed to extract text from %s", filename)
                 text = ""
+            record_stage("ingest.extract_ms", (time.perf_counter() - t0) * 1000.0)
 
             pdf_blocks = []
             is_pdf = (content_type == "application/pdf") or filename.lower().endswith(".pdf")
@@ -621,7 +647,9 @@ def upload_document_stream(
             total_chunks = 0
             if text:
                 ensure_collection()
+                t0 = time.perf_counter()
                 hier_items = hierarchical_chunk(text)
+                record_stage("ingest.chunk_ms", (time.perf_counter() - t0) * 1000.0)
                 if not hier_items:
                     hier_items = [
                         {
@@ -650,7 +678,9 @@ def upload_document_stream(
 
                 chunks = [item["child_text"] for item in hier_items]
                 ctx_chunks = [f"Document: {filename}\n\n{chunk}" for chunk in chunks]
+                t0 = time.perf_counter()
                 dense_vecs = embed_late_chunks(text, ctx_chunks, original_chunks=chunks)
+                record_stage("ingest.embed_ms", (time.perf_counter() - t0) * 1000.0)
                 points = []
                 for item, ctx_chunk, dvec in zip(hier_items, ctx_chunks, dense_vecs):
                     meta = parse_chunk_metadata(item["child_text"])
@@ -682,7 +712,9 @@ def upload_document_stream(
                             "timestamp": None,
                         },
                     ))
+                t0 = time.perf_counter()
                 qdrant.upsert(COLLECTION, points=points)
+                record_stage("ingest.upsert_ms", (time.perf_counter() - t0) * 1000.0)
             else:
                 yield _sse_event({
                     "stage": "chunk",

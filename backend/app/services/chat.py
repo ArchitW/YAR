@@ -7,6 +7,7 @@ import os
 import time
 from typing import Any, Iterator
 
+from ..core.metrics import record_stage
 from .providers import LLMProvider, ProviderError, get_provider
 from .retrieval import retrieve
 
@@ -21,6 +22,12 @@ def estimate_tokens(text: str) -> int:
     if not text:
         return 0
     return max(1, len(text) // 4)
+
+
+def _record_chat_timings(timings_ms: dict[str, float]) -> None:
+    """Publish per-stage timings into the bounded P99 metrics registry."""
+    for stage, value in timings_ms.items():
+        record_stage(f"chat.{stage}", value)
 
 SYSTEM_PROMPT = """You are YAR, a retrieval-augmented assistant.
 
@@ -473,6 +480,8 @@ def stream_answer_query(
             yield {"type": "init", "citations": [], "provider": "none", "model": "none", "degraded": False}
             for token in _tokenize(answer):
                 yield {"type": "token", "token": token}
+            timings_ms["total_ms"] = round((time.perf_counter() - t_stream_start) * 1000.0, 1)
+            _record_chat_timings(timings_ms)
             yield {"type": "done", "answer": answer, "citations": [], "provider": "none", "model": "none", "degraded": False,
                    "input_tokens": estimate_tokens(CONVERSATIONAL_SYSTEM_PROMPT) + estimate_tokens(message),
                    "output_tokens": estimate_tokens(answer)}
@@ -513,6 +522,8 @@ def stream_answer_query(
             else:
                 answer = "".join(chunks)
                 conv_degraded = True
+        timings_ms["total_ms"] = round((time.perf_counter() - t_stream_start) * 1000.0, 1)
+        _record_chat_timings(timings_ms)
         yield {"type": "done", "answer": answer, "citations": [], "provider": provider_name, "model": model_name, "degraded": conv_degraded,
                "input_tokens": estimate_tokens(CONVERSATIONAL_SYSTEM_PROMPT) + estimate_tokens(message),
                "output_tokens": estimate_tokens(answer)}
@@ -529,6 +540,8 @@ def stream_answer_query(
         }
         for token in _tokenize(answer):
             yield {"type": "token", "token": token}
+        timings_ms["total_ms"] = round((time.perf_counter() - t_stream_start) * 1000.0, 1)
+        _record_chat_timings(timings_ms)
         yield {
             "type": "done",
             "answer": answer,
@@ -598,6 +611,7 @@ def stream_answer_query(
         if ttft_ms is not None:
             timings_ms["ttft_ms"] = ttft_ms
         timings_ms["total_ms"] = round((time.perf_counter() - t_stream_start) * 1000.0, 1)
+        _record_chat_timings(timings_ms)
         logger.info("stream_answer_query workspace=%s timings_ms=%s", workspace_id, timings_ms)
 
         answer = "".join(chunks)
@@ -652,6 +666,8 @@ def stream_answer_query(
         answer = extractive_answer(citations)
         if not chunks:
             yield {"type": "token", "token": answer}
+        timings_ms["total_ms"] = round((time.perf_counter() - t_stream_start) * 1000.0, 1)
+        _record_chat_timings(timings_ms)
         yield {
             "type": "done",
             "answer": answer if not chunks else "".join(chunks),
