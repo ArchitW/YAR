@@ -5,12 +5,23 @@ import {
   Globe,
   Maximize2,
   Minimize2,
-  Sparkles,
-  X,
   Crosshair,
   Layers,
 } from "lucide-react";
 import { Citation } from "../types";
+import { Drawer, DrawerHeader } from "@astryxdesign/core/Drawer";
+import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
+import { VStack } from "@astryxdesign/core/VStack";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Text } from "@astryxdesign/core/Text";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Card } from "@astryxdesign/core/Card";
+import { Button } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { ScrollableArea } from "@astryxdesign/core/ScrollableArea";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Code } from "@astryxdesign/core/Code";
 
 interface CitationInspectorProps {
   activeCitation: Citation | null;
@@ -61,316 +72,421 @@ export default function CitationInspector({
     : "";
 
   return (
-    <aside
-      className={`border-l bg-white flex flex-col h-full shadow-2xl z-20 transition-all duration-300 ease-in-out ${
-        isPdf && isSplitView
-          ? "w-[720px] lg:w-[840px] xl:w-[920px]"
-          : "w-80 sm:w-96"
-      }`}
+    <Drawer
+      isOpen={!!activeCitation}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      label="Citation details"
+      side="end"
+      width={isPdf && isSplitView ? 840 : 420}
+      padding={0}
     >
-      {/* Drawer Header */}
-      <div className="h-14 px-4 border-b flex items-center justify-between bg-slate-50 shrink-0">
-        <div className="flex items-center gap-2 overflow-hidden">
-          <FileText className="w-4 h-4 text-blue-600 shrink-0" />
-          <h3 className="font-semibold text-sm text-slate-800 truncate">
-            Citation [{activeCitation.index}]
-          </h3>
-          {isPdf && (
-            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 font-semibold uppercase tracking-wider">
-              PDF
-            </span>
-          )}
-          {activeCitation.is_web && (
-            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold uppercase tracking-wider">
-              WEB
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          {isPdf && (
-            <button
-              onClick={() => setIsSplitView((prev) => !prev)}
-              aria-label={isSplitView ? "Switch to compact view" : "Switch to split canvas view"}
-              title={isSplitView ? "Compact view" : "Split-screen canvas"}
-              className="p-1.5 rounded text-slate-500 hover:text-slate-700 hover:bg-slate-200/70 transition-colors flex items-center gap-1 text-xs font-medium"
-            >
-              {isSplitView ? (
-                <>
-                  <Minimize2 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Compact</span>
-                </>
-              ) : (
-                <>
-                  <Maximize2 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Split Canvas</span>
-                </>
-              )}
-            </button>
-          )}
-
-          {isPdf && pdfUrl && (
-            <a
-              href={pdfUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Open PDF in new tab"
-              title="Open full PDF"
-              className="p-1.5 rounded text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          )}
-
-          <button
-            onClick={onClose}
-            aria-label="Close citation details"
-            className="p-1.5 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Body Area */}
-      <div className="flex-1 overflow-hidden flex flex-col min-h-0">
-        {/* PDF Split Canvas Mode */}
-        {isPdf && isSplitView ? (
-          <div className="flex-1 flex flex-col md:flex-row h-full overflow-hidden">
-            {/* Embedded Native PDF Viewer Frame */}
-            <div className="flex-1 bg-slate-900 border-r border-slate-200 relative flex flex-col min-h-[300px]">
-              <div className="bg-slate-800 text-slate-300 text-[11px] px-3 py-1.5 flex items-center justify-between border-b border-slate-700 shrink-0">
-                <span className="truncate max-w-[240px] font-medium">
-                  {activeCitation.file_name}
-                </span>
-                <span className="font-mono text-slate-400">
-                  Page {activeCitation.page_number || 1}
-                </span>
-              </div>
-              <iframe
-                src={pdfUrl}
-                className="w-full flex-1 border-0"
-                title={`Original PDF: ${activeCitation.file_name}`}
-              />
-            </div>
-
-            {/* Visual Grounding Overlay & Excerpt Panel */}
-            <div className="w-full md:w-80 lg:w-96 flex flex-col bg-white overflow-y-auto p-4 space-y-4 shrink-0">
-              {/* Visual Grounding Canvas Mini-Map */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-slate-500 uppercase tracking-wider text-[10px] font-semibold flex items-center gap-1">
-                    <Crosshair className="w-3 h-3 text-amber-500" />
-                    Visual Bounding-Box Grounding
-                  </span>
-                  {activeCitation.page_number != null && (
-                    <span className="text-[10px] font-mono px-1.5 py-0.2 bg-slate-100 text-slate-600 rounded">
-                      p.{activeCitation.page_number}
-                    </span>
-                  )}
-                </div>
-
-                {/* Simulated Visual Page Canvas with Bounding Box Overlay */}
-                <div className="relative w-full aspect-[8.5/11] bg-slate-50 border-2 border-dashed border-slate-300 rounded-lg overflow-hidden shadow-inner flex flex-col justify-between p-3 select-none">
-                  {/* Watermark / Sheet lines preview */}
-                  <div className="space-y-2 opacity-25 pointer-events-none">
-                    <div className="h-1.5 bg-slate-400 rounded w-3/4"></div>
-                    <div className="h-1.5 bg-slate-300 rounded w-full"></div>
-                    <div className="h-1.5 bg-slate-300 rounded w-5/6"></div>
-                    <div className="h-1.5 bg-slate-300 rounded w-2/3"></div>
-                    <div className="h-1.5 bg-slate-300 rounded w-4/5"></div>
-                    <div className="h-1.5 bg-slate-300 rounded w-11/12"></div>
-                  </div>
-
-                  {/* Bounding Box Highlight Overlay */}
-                  <div
-                    style={{
-                      left: `${leftPct}%`,
-                      top: `${topPct}%`,
-                      width: `${widthPct}%`,
-                      height: `${heightPct}%`,
-                    }}
-                    className="absolute border-2 border-amber-500 bg-amber-400/25 rounded shadow-lg backdrop-blur-[0.5px] transition-all duration-300 animate-pulse flex items-center justify-center pointer-events-none"
-                  >
-                    <span className="text-[9px] font-mono font-bold bg-amber-500 text-white px-1 rounded shadow">
-                      [{activeCitation.index}] Grounded
-                    </span>
-                  </div>
-
-                  {/* Footer Coordinates Badge */}
-                  <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-[9px] font-mono text-slate-500">
-                    <span>
-                      {hasBbox && activeCitation.bbox
-                        ? `[${activeCitation.bbox.join(", ")}]`
-                        : "Paragraph region"}
-                    </span>
-                    <span>
-                      {activeCitation.page_width || 612}×{activeCitation.page_height || 792}pt
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Grounded Excerpt */}
-              <div className="space-y-1.5">
-                <span className="text-slate-400 uppercase tracking-wider text-[10px] font-semibold block">
-                  Grounding Source Passage
-                </span>
-                <div className="p-3 bg-amber-50/50 border border-amber-200/70 rounded-lg text-slate-800 text-xs leading-relaxed font-sans whitespace-pre-wrap select-text max-h-[220px] overflow-y-auto">
-                  {activeCitation.text || activeCitation.chunk_text || "No preview available"}
-                </div>
-              </div>
-
-              {/* Metadata details */}
-              <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 space-y-1.5 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-slate-400 text-[10px] uppercase font-semibold">
-                    Relevance
-                  </span>
-                  <span className="font-mono text-slate-700 font-medium">
-                    {typeof activeCitation.score === "number"
-                      ? activeCitation.score.toFixed(3)
-                      : activeCitation.score ?? "—"}
-                  </span>
-                </div>
-                {activeCitation.section && (
-                  <div className="flex justify-between">
-                    <span className="text-slate-400 text-[10px] uppercase font-semibold">
-                      Section
-                    </span>
-                    <span className="text-slate-700 truncate max-w-[160px]">
-                      {activeCitation.section}
-                    </span>
-                  </div>
+      <Layout
+        header={
+          <DrawerHeader
+            title={`Citation [${activeCitation.index}]`}
+            startContent={<FileText size={16} aria-hidden="true" />}
+            endContent={
+              <HStack gap={1} vAlign="center">
+                {isPdf && (
+                  <Button
+                    label={isSplitView ? "Compact" : "Split Canvas"}
+                    variant="ghost"
+                    size="sm"
+                    icon={
+                      isSplitView ? (
+                        <Minimize2 size={14} />
+                      ) : (
+                        <Maximize2 size={14} />
+                      )
+                    }
+                    tooltip={
+                      isSplitView
+                        ? "Switch to compact view"
+                        : "Switch to split canvas view"
+                    }
+                    onClick={() => setIsSplitView((prev) => !prev)}
+                  />
                 )}
-                {activeCitation.chunk_index != null && (
-                  <div className="flex justify-between">
-                    <span className="text-slate-400 text-[10px] uppercase font-semibold">
-                      Chunk
-                    </span>
-                    <span className="font-mono text-slate-700">
-                      {activeCitation.chunk_index}
-                      {activeCitation.total_chunks ? ` / ${activeCitation.total_chunks}` : ""}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        ) : (
-          /* Standard / Compact View (for Non-PDF or Compact Mode) */
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
-            {/* Metadata Card */}
-            <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-100 space-y-2.5">
-              <div>
-                <span className="text-slate-400 uppercase tracking-wider text-[10px] font-semibold block">
-                  Document
-                </span>
-                <span className="font-medium text-slate-800 text-sm break-all">
-                  {activeCitation.file_name || activeCitation.title || "Unknown source"}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200/60">
-                {activeCitation.page_number != null && (
-                  <div>
-                    <span className="text-slate-400 text-[10px] uppercase font-semibold block">
-                      Page
-                    </span>
-                    <span className="font-mono text-slate-700 font-medium">
-                      {activeCitation.page_number}
-                    </span>
-                  </div>
-                )}
-
-                {activeCitation.section && (
-                  <div>
-                    <span className="text-slate-400 text-[10px] uppercase font-semibold block">
-                      Section
-                    </span>
-                    <span className="text-slate-700 font-medium break-all">
-                      {activeCitation.section}
-                    </span>
-                  </div>
-                )}
-
-                {activeCitation.chunk_index != null && (
-                  <div>
-                    <span className="text-slate-400 text-[10px] uppercase font-semibold block">
-                      Chunk Index
-                    </span>
-                    <span className="font-mono text-slate-700">
-                      {activeCitation.chunk_index}
-                      {activeCitation.total_chunks ? ` / ${activeCitation.total_chunks}` : ""}
-                    </span>
-                  </div>
-                )}
-
-                {activeCitation.score != null && (
-                  <div>
-                    <span className="text-slate-400 text-[10px] uppercase font-semibold block">
-                      Relevance Score
-                    </span>
-                    <span className="font-mono text-slate-700">
-                      {typeof activeCitation.score === "number"
-                        ? activeCitation.score.toFixed(3)
-                        : activeCitation.score}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {hasBbox && activeCitation.bbox && (
-                <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px]">
-                  <span className="text-slate-400 text-[10px] uppercase font-semibold flex items-center gap-1">
-                    <Crosshair className="w-3 h-3 text-amber-500" />
-                    BBox:
-                  </span>
-                  <span className="font-mono text-slate-700">
-                    [{activeCitation.bbox.join(", ")}]
-                  </span>
-                </div>
-              )}
-
-              {activeCitation.url && (
-                <div className="pt-2 border-t border-slate-200/60">
-                  <a
-                    href={activeCitation.url}
+                {isPdf && pdfUrl && (
+                  <IconButton
+                    label="Open PDF in new tab"
+                    icon={<ExternalLink size={14} />}
+                    variant="ghost"
+                    size="sm"
+                    tooltip="Open full PDF"
+                    href={pdfUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-blue-600 hover:text-blue-800 font-medium text-xs break-all"
-                  >
-                    <Globe className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Open Web Source</span>
-                    <ExternalLink className="w-3 h-3 text-slate-400" />
-                  </a>
-                </div>
-              )}
-            </div>
-
-            {/* Source Content Preview */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-slate-400 uppercase tracking-wider text-[10px] font-semibold block">
-                  Supporting Text Excerpt
-                </span>
-                {isPdf && (
-                  <button
-                    onClick={() => setIsSplitView(true)}
-                    className="text-[10px] text-blue-600 hover:text-blue-800 font-medium flex items-center gap-0.5"
-                  >
-                    <Layers className="w-3 h-3" />
-                    View on PDF Canvas
-                  </button>
+                  />
                 )}
-              </div>
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 leading-relaxed font-sans whitespace-pre-wrap select-text max-h-[400px] overflow-y-auto">
-                {activeCitation.text || activeCitation.chunk_text || "No preview text available"}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </aside>
+              </HStack>
+            }
+            onOpenChange={(open) => {
+              if (!open) onClose();
+            }}
+          />
+        }
+        content={
+          <LayoutContent padding={4} isScrollable>
+            <VStack gap={4}>
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                {isPdf && <Badge label="PDF" variant="info" />}
+                {activeCitation.is_web && (
+                  <Badge label="WEB" variant="success" />
+                )}
+                <Text type="supporting">
+                  {activeCitation.file_name ||
+                    activeCitation.title ||
+                    "Unknown source"}
+                </Text>
+              </HStack>
+
+              {/* PDF Split Canvas Mode */}
+              {isPdf && isSplitView ? (
+                <Grid columns={{ minWidth: 320, max: 2 }} gap={4}>
+                  {/* Embedded Native PDF Viewer Frame */}
+                  <VStack gap={2}>
+                    <HStack
+                      hAlign="between"
+                      vAlign="center"
+                      gap={2}
+                      wrap="wrap"
+                    >
+                      <Text type="body" weight="semibold">
+                        {activeCitation.file_name}
+                      </Text>
+                      <Text type="supporting" hasTabularNumbers>
+                        Page {activeCitation.page_number || 1}
+                      </Text>
+                    </HStack>
+                    <Card variant="muted" padding={0}>
+                      <iframe
+                        src={pdfUrl}
+                        style={{
+                          width: "100%",
+                          height: 520,
+                          border: 0,
+                          borderRadius: "var(--radius-element)",
+                        }}
+                        title={`Original PDF: ${activeCitation.file_name}`}
+                      />
+                    </Card>
+                  </VStack>
+
+                  {/* Visual Grounding Overlay & Excerpt Panel */}
+                  <VStack gap={4}>
+                    {/* Visual Grounding Canvas Mini-Map */}
+                    <VStack gap={2}>
+                      <HStack
+                        hAlign="between"
+                        vAlign="center"
+                        gap={2}
+                        wrap="wrap"
+                      >
+                        <HStack gap={1} vAlign="center">
+                          <Crosshair size={12} aria-hidden="true" />
+                          <Text type="supporting" weight="semibold">
+                            Visual Bounding-Box Grounding
+                          </Text>
+                        </HStack>
+                        {activeCitation.page_number != null && (
+                          <Badge label={`p.${activeCitation.page_number}`} />
+                        )}
+                      </HStack>
+
+                      <Card variant="muted" padding={3}>
+                        <VStack
+                          gap={2}
+                          style={{
+                            position: "relative",
+                            width: "100%",
+                            aspectRatio: "8.5 / 11",
+                            border: "2px dashed var(--color-border-emphasized)",
+                            borderRadius: "var(--radius-element)",
+                            overflow: "hidden",
+                          }}
+                        >
+                          {/* Watermark / Sheet lines preview */}
+                          <VStack
+                            gap={2}
+                            style={{ opacity: 0.25, pointerEvents: "none" }}
+                          >
+                            {["75%", "100%", "83%", "66%", "80%", "92%"].map(
+                              (w, i) => (
+                                <HStack
+                                  key={i}
+                                  style={{
+                                    width: w,
+                                    height: 6,
+                                    background: "var(--color-border-emphasized)",
+                                    borderRadius: "var(--radius-full)",
+                                  }}
+                                />
+                              )
+                            )}
+                          </VStack>
+
+                          {/* Bounding Box Highlight Overlay */}
+                          <VStack
+                            hAlign="center"
+                            vAlign="center"
+                            style={{
+                              position: "absolute",
+                              left: `${leftPct}%`,
+                              top: `${topPct}%`,
+                              width: `${widthPct}%`,
+                              height: `${heightPct}%`,
+                              border: "2px solid var(--color-warning)",
+                              background: "var(--color-warning-muted)",
+                              borderRadius: "var(--radius-element)",
+                              pointerEvents: "none",
+                            }}
+                          >
+                            <Badge
+                              label={`[${activeCitation.index}] Grounded`}
+                              variant="warning"
+                            />
+                          </VStack>
+
+                          {/* Footer Coordinates Badge */}
+                          <HStack
+                            hAlign="between"
+                            vAlign="center"
+                            gap={2}
+                            style={{ marginTop: "auto" }}
+                          >
+                            <Text type="supporting">
+                              {hasBbox && activeCitation.bbox
+                                ? `[${activeCitation.bbox.join(", ")}]`
+                                : "Paragraph region"}
+                            </Text>
+                            <Text type="supporting" hasTabularNumbers>
+                              {activeCitation.page_width || 612}×
+                              {activeCitation.page_height || 792}pt
+                            </Text>
+                          </HStack>
+                        </VStack>
+                      </Card>
+                    </VStack>
+
+                    {/* Grounded Excerpt */}
+                    <VStack gap={1.5}>
+                      <Text type="supporting" weight="semibold">
+                        Grounding Source Passage
+                      </Text>
+                      <Card variant="muted" padding={3}>
+                        <ScrollableArea
+                          label="Grounded excerpt"
+                          height={220}
+                          axis="block"
+                        >
+                          <Text
+                            type="body"
+                            style={{ whiteSpace: "pre-wrap" }}
+                          >
+                            {activeCitation.text ||
+                              activeCitation.chunk_text ||
+                              "No preview available"}
+                          </Text>
+                        </ScrollableArea>
+                      </Card>
+                    </VStack>
+
+                    {/* Metadata details */}
+                    <Card variant="muted" padding={3}>
+                      <VStack gap={1.5}>
+                        <HStack hAlign="between" gap={2}>
+                          <Text type="supporting" weight="semibold">
+                            Relevance
+                          </Text>
+                          <Text type="body" hasTabularNumbers>
+                            {typeof activeCitation.score === "number"
+                              ? activeCitation.score.toFixed(3)
+                              : activeCitation.score ?? "—"}
+                          </Text>
+                        </HStack>
+                        {activeCitation.section && (
+                          <HStack hAlign="between" gap={2}>
+                            <Text type="supporting" weight="semibold">
+                              Section
+                            </Text>
+                            <Text type="body">
+                              {activeCitation.section}
+                            </Text>
+                          </HStack>
+                        )}
+                        {activeCitation.chunk_index != null && (
+                          <HStack hAlign="between" gap={2}>
+                            <Text type="supporting" weight="semibold">
+                              Chunk
+                            </Text>
+                            <Text type="body" hasTabularNumbers>
+                              {activeCitation.chunk_index}
+                              {activeCitation.total_chunks
+                                ? ` / ${activeCitation.total_chunks}`
+                                : ""}
+                            </Text>
+                          </HStack>
+                        )}
+                      </VStack>
+                    </Card>
+                  </VStack>
+                </Grid>
+              ) : (
+                /* Standard / Compact View (for Non-PDF or Compact Mode) */
+                <VStack gap={4}>
+                  {/* Metadata Card */}
+                  <Card variant="muted" padding={3}>
+                    <VStack gap={3}>
+                      <VStack gap={0.5}>
+                        <Text type="supporting" weight="semibold">
+                          Document
+                        </Text>
+                        <Text
+                          type="body"
+                          weight="medium"
+                          style={{ wordBreak: "break-all" }}
+                        >
+                          {activeCitation.file_name ||
+                            activeCitation.title ||
+                            "Unknown source"}
+                        </Text>
+                      </VStack>
+
+                      <Divider />
+
+                      <Grid columns={{ minWidth: 140, max: 2 }} gap={2}>
+                        {activeCitation.page_number != null && (
+                          <VStack gap={0.5}>
+                            <Text type="supporting" weight="semibold">
+                              Page
+                            </Text>
+                            <Text type="body" hasTabularNumbers>
+                              {activeCitation.page_number}
+                            </Text>
+                          </VStack>
+                        )}
+
+                        {activeCitation.section && (
+                          <VStack gap={0.5}>
+                            <Text type="supporting" weight="semibold">
+                              Section
+                            </Text>
+                            <Text
+                              type="body"
+                              style={{ wordBreak: "break-all" }}
+                            >
+                              {activeCitation.section}
+                            </Text>
+                          </VStack>
+                        )}
+
+                        {activeCitation.chunk_index != null && (
+                          <VStack gap={0.5}>
+                            <Text type="supporting" weight="semibold">
+                              Chunk Index
+                            </Text>
+                            <Text type="body" hasTabularNumbers>
+                              {activeCitation.chunk_index}
+                              {activeCitation.total_chunks
+                                ? ` / ${activeCitation.total_chunks}`
+                                : ""}
+                            </Text>
+                          </VStack>
+                        )}
+
+                        {activeCitation.score != null && (
+                          <VStack gap={0.5}>
+                            <Text type="supporting" weight="semibold">
+                              Relevance Score
+                            </Text>
+                            <Text type="body" hasTabularNumbers>
+                              {typeof activeCitation.score === "number"
+                                ? activeCitation.score.toFixed(3)
+                                : activeCitation.score}
+                            </Text>
+                          </VStack>
+                        )}
+                      </Grid>
+
+                      {hasBbox && activeCitation.bbox && (
+                        <>
+                          <Divider />
+                          <HStack hAlign="between" vAlign="center" gap={2}>
+                            <HStack gap={1} vAlign="center">
+                              <Crosshair size={12} aria-hidden="true" />
+                              <Text type="supporting" weight="semibold">
+                                BBox
+                              </Text>
+                            </HStack>
+                            <Code>[{activeCitation.bbox.join(", ")}]</Code>
+                          </HStack>
+                        </>
+                      )}
+
+                      {activeCitation.url && (
+                        <>
+                          <Divider />
+                          <Button
+                            label="Open Web Source"
+                            variant="secondary"
+                            size="sm"
+                            icon={<Globe size={14} />}
+                            href={activeCitation.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          />
+                        </>
+                      )}
+                    </VStack>
+                  </Card>
+
+                  {/* Source Content Preview */}
+                  <VStack gap={2}>
+                    <HStack
+                      hAlign="between"
+                      vAlign="center"
+                      gap={2}
+                      wrap="wrap"
+                    >
+                      <Text type="supporting" weight="semibold">
+                        Supporting Text Excerpt
+                      </Text>
+                      {isPdf && (
+                        <Button
+                          label="View on PDF Canvas"
+                          variant="ghost"
+                          size="sm"
+                          icon={<Layers size={14} />}
+                          onClick={() => setIsSplitView(true)}
+                        />
+                      )}
+                    </HStack>
+                    <Card variant="muted" padding={3}>
+                      <ScrollableArea
+                        label="Supporting text excerpt"
+                        height={400}
+                        axis="block"
+                      >
+                        <Text
+                          type="body"
+                          style={{ whiteSpace: "pre-wrap" }}
+                        >
+                          {activeCitation.text ||
+                            activeCitation.chunk_text ||
+                            "No preview text available"}
+                        </Text>
+                      </ScrollableArea>
+                    </Card>
+                  </VStack>
+                </VStack>
+              )}
+            </VStack>
+          </LayoutContent>
+        }
+      />
+    </Drawer>
   );
 }

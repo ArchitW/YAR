@@ -1,17 +1,17 @@
 import { useState, useEffect, useCallback } from "react";
-import {
-  Brain,
-  X,
-  Sparkles,
-  Moon,
-  Layers,
-  RefreshCw,
-} from "lucide-react";
+import { Brain, Sparkles, Moon, Layers } from "lucide-react";
 import { MemoryNodeItem, DreamStatusData } from "../types";
 import EditEntityModal from "./EditEntityModal";
 import LivingDossierTab from "./LivingDossierTab";
 import MemoryStreamTab from "./MemoryStreamTab";
 import SleepDreamTab from "./SleepDreamTab";
+import { Drawer, DrawerHeader } from "@astryxdesign/core/Drawer";
+import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
+import { VStack } from "@astryxdesign/core/VStack";
+import { HStack } from "@astryxdesign/core/HStack";
+import { TabList, Tab } from "@astryxdesign/core/TabList";
+import { Spinner } from "@astryxdesign/core/Spinner";
+import { Text } from "@astryxdesign/core/Text";
 
 interface MemoryInspectorProps {
   workspaceId: number;
@@ -159,112 +159,100 @@ export default function MemoryInspector({
     }
   };
 
-  if (!isOpen) return null;
-
   return (
     <>
-      <aside
-        className="w-96 sm:w-[480px] border-l bg-white flex flex-col h-full shadow-2xl z-30 animate-in slide-in-from-right-4 duration-150"
-        aria-label="Memory and Dossier Inspector"
+      <Drawer
+        isOpen={isOpen}
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
+        label="Memory and Dossier Inspector"
+        side="end"
+        width={500}
+        padding={0}
       >
-        {/* Header */}
-        <div className="h-14 px-4 border-b flex items-center justify-between bg-slate-50/70">
-          <div className="flex items-center gap-2">
-            <Brain className="w-5 h-5 text-purple-600" />
-            <div>
-              <h3 className="font-semibold text-sm text-slate-800 leading-tight">
-                Cognitive Memory
-              </h3>
-              <p className="text-[10px] text-slate-500 font-mono truncate max-w-[200px]">
-                {workspaceName}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            aria-label="Close memory inspector"
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Tab Navigation */}
-        <div className="flex border-b border-slate-200 bg-slate-50/50 px-2 pt-2 gap-1 text-xs font-medium">
-          <button
-            onClick={() => setActiveTab("dossier")}
-            className={`px-3 py-2 border-b-2 rounded-t-md transition-all flex items-center gap-1.5 ${
-              activeTab === "dossier"
-                ? "border-purple-600 text-purple-700 bg-white shadow-sm font-semibold"
-                : "border-transparent text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5 text-purple-500" />
-            <span>Living Dossier</span>
-          </button>
-          <button
-            onClick={() => setActiveTab("stream")}
-            className={`px-3 py-2 border-b-2 rounded-t-md transition-all flex items-center gap-1.5 ${
-              activeTab === "stream"
-                ? "border-purple-600 text-purple-700 bg-white shadow-sm font-semibold"
-                : "border-transparent text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5 text-blue-500" />
-            <span>Memory Stream</span>
-          </button>
-          <button
-            onClick={() => setActiveTab("dream")}
-            className={`px-3 py-2 border-b-2 rounded-t-md transition-all flex items-center gap-1.5 ${
-              activeTab === "dream"
-                ? "border-purple-600 text-purple-700 bg-white shadow-sm font-semibold"
-                : "border-transparent text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <Moon className="w-3.5 h-3.5 text-indigo-500" />
-            <span>Sleep & Dreaming</span>
-          </button>
-        </div>
-
-        {/* Tab Content Area */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {isLoading && (
-            <div className="flex items-center justify-center py-10 gap-2 text-xs text-slate-400">
-              <RefreshCw className="w-4 h-4 animate-spin text-purple-500" />
-              <span>Loading cognitive memory state...</span>
-            </div>
-          )}
-
-          {!isLoading && activeTab === "dossier" && (
-            <LivingDossierTab
-              entities={dossierEntities}
-              onEdit={(entity) => {
-                setEditingEntity(entity);
-                setIsEditModalOpen(true);
+        <Layout
+          header={
+            <DrawerHeader
+              title="Cognitive Memory"
+              subtitle={workspaceName}
+              startContent={<Brain size={16} aria-hidden="true" />}
+              onOpenChange={(open) => {
+                if (!open) onClose();
               }}
-              onDelete={handleDeleteNode}
             />
-          )}
+          }
+          content={
+            <LayoutContent padding={4} isScrollable>
+              <VStack gap={4}>
+                <TabList
+                  value={activeTab}
+                  onChange={(value) =>
+                    setActiveTab(value as "dossier" | "stream" | "dream")
+                  }
+                  size="sm"
+                  layout="fill"
+                  hasDivider
+                >
+                  <Tab
+                    value="dossier"
+                    label="Living Dossier"
+                    icon={<Sparkles size={14} aria-hidden="true" />}
+                  />
+                  <Tab
+                    value="stream"
+                    label="Memory Stream"
+                    icon={<Layers size={14} aria-hidden="true" />}
+                  />
+                  <Tab
+                    value="dream"
+                    label="Sleep & Dreaming"
+                    icon={<Moon size={14} aria-hidden="true" />}
+                  />
+                </TabList>
 
-          {!isLoading && activeTab === "stream" && (
-            <MemoryStreamTab
-              memories={streamMemories}
-              filter={streamFilter}
-              onFilterChange={setStreamFilter}
-              onDelete={handleDeleteNode}
-            />
-          )}
+                {isLoading && (
+                  <HStack vAlign="center" hAlign="center" gap={2} padding={6}>
+                    <Spinner size="sm" aria-label="Loading cognitive memory" />
+                    <Text type="supporting">
+                      Loading cognitive memory state...
+                    </Text>
+                  </HStack>
+                )}
 
-          {!isLoading && activeTab === "dream" && (
-            <SleepDreamTab
-              dreamStatus={dreamStatus}
-              isDreaming={isDreaming}
-              dreamResult={dreamResult}
-              onRunDreamCycle={handleRunDreamCycle}
-            />
-          )}
-        </div>
-      </aside>
+                {!isLoading && activeTab === "dossier" && (
+                  <LivingDossierTab
+                    entities={dossierEntities}
+                    onEdit={(entity) => {
+                      setEditingEntity(entity);
+                      setIsEditModalOpen(true);
+                    }}
+                    onDelete={handleDeleteNode}
+                  />
+                )}
+
+                {!isLoading && activeTab === "stream" && (
+                  <MemoryStreamTab
+                    memories={streamMemories}
+                    filter={streamFilter}
+                    onFilterChange={setStreamFilter}
+                    onDelete={handleDeleteNode}
+                  />
+                )}
+
+                {!isLoading && activeTab === "dream" && (
+                  <SleepDreamTab
+                    dreamStatus={dreamStatus}
+                    isDreaming={isDreaming}
+                    dreamResult={dreamResult}
+                    onRunDreamCycle={handleRunDreamCycle}
+                  />
+                )}
+              </VStack>
+            </LayoutContent>
+          }
+        />
+      </Drawer>
 
       {/* Edit Entity Modal */}
       <EditEntityModal

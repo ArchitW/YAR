@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play, Terminal, Trash2, X } from "lucide-react";
+import { Pause, Play, Terminal, Trash2 } from "lucide-react";
+import { Drawer, DrawerHeader } from "@astryxdesign/core/Drawer";
+import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
+import { VStack } from "@astryxdesign/core/VStack";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Text } from "@astryxdesign/core/Text";
+import { Badge } from "@astryxdesign/core/Badge";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Selector } from "@astryxdesign/core/Selector";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
 
 interface LogEntry {
   ts: string;
@@ -14,12 +23,12 @@ interface TerminalLogsDrawerProps {
   apiBase: string;
 }
 
-const LEVEL_COLORS: Record<string, string> = {
-  DEBUG: "text-slate-400",
-  INFO: "text-sky-400",
-  WARNING: "text-amber-400",
-  ERROR: "text-rose-400",
-  CRITICAL: "text-rose-300 font-bold",
+const LEVEL_VARIANTS: Record<string, "neutral" | "info" | "warning" | "error"> = {
+  DEBUG: "neutral",
+  INFO: "info",
+  WARNING: "warning",
+  ERROR: "error",
+  CRITICAL: "error",
 };
 
 export default function TerminalLogsDrawer({
@@ -31,7 +40,7 @@ export default function TerminalLogsDrawer({
   const [paused, setPaused] = useState(false);
   const [levelFilter, setLevelFilter] = useState<"ALL" | "INFO" | "WARNING" | "ERROR">("ALL");
   const [connected, setConnected] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!isOpen || paused) return;
@@ -63,101 +72,117 @@ export default function TerminalLogsDrawer({
     }
   }, [logs, isOpen, paused]);
 
-  if (!isOpen) return null;
-
   const filtered = logs.filter((entry) => {
     if (levelFilter === "ALL") return true;
     if (levelFilter === "ERROR") return entry.level === "ERROR" || entry.level === "CRITICAL";
     return entry.level === levelFilter;
   });
 
+  const statusLabel = paused ? "PAUSED" : connected ? "LIVE" : "CONNECTING";
+  const statusVariant = paused ? "warning" : connected ? "success" : "neutral";
+
   return (
-    <aside className="w-96 sm:w-[460px] border-l border-slate-800 bg-slate-950 text-slate-200 flex flex-col h-full shadow-xl z-20 animate-in slide-in-from-right-4 duration-150">
-      <div className="h-14 px-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/90">
-        <div className="flex items-center gap-2">
-          <Terminal className="w-4 h-4 text-emerald-400" />
-          <h3 className="font-semibold text-sm text-slate-100">Backend Terminal</h3>
-          <span
-            className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
-              paused
-                ? "bg-amber-500/15 text-amber-300"
-                : connected
-                ? "bg-emerald-500/15 text-emerald-300"
-                : "bg-slate-800 text-slate-400"
-            }`}
-          >
-            {paused ? "PAUSED" : connected ? "LIVE" : "CONNECTING"}
-          </span>
-        </div>
+    <Drawer
+      isOpen={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      label="Backend Terminal"
+      side="end"
+      width={460}
+      padding={0}
+    >
+      <Layout
+        header={
+          <DrawerHeader
+            title="Backend Terminal"
+            startContent={<Terminal size={16} aria-hidden="true" />}
+            endContent={<Badge label={statusLabel} variant={statusVariant} />}
+            onOpenChange={(open) => {
+              if (!open) onClose();
+            }}
+          />
+        }
+        content={
+          <LayoutContent padding={4} isScrollable>
+            <VStack gap={3}>
+              <HStack hAlign="between" vAlign="center" gap={2} wrap="wrap">
+                <Selector
+                  label="Filter log level"
+                  isLabelHidden
+                  size="sm"
+                  value={levelFilter}
+                  options={[
+                    { value: "ALL", label: "All" },
+                    { value: "INFO", label: "Info" },
+                    { value: "WARNING", label: "Warnings" },
+                    { value: "ERROR", label: "Errors" },
+                  ]}
+                  onChange={(value) =>
+                    setLevelFilter(value as typeof levelFilter)
+                  }
+                />
+                <HStack gap={1} vAlign="center">
+                  <IconButton
+                    label={paused ? "Resume stream" : "Pause stream"}
+                    icon={
+                      paused ? <Play size={14} /> : <Pause size={14} />
+                    }
+                    variant="ghost"
+                    size="sm"
+                    tooltip={paused ? "Resume stream" : "Pause stream"}
+                    onClick={() => setPaused(!paused)}
+                  />
+                  <IconButton
+                    label="Clear logs"
+                    icon={<Trash2 size={14} />}
+                    variant="ghost"
+                    size="sm"
+                    tooltip="Clear logs"
+                    onClick={() => setLogs([])}
+                  />
+                </HStack>
+              </HStack>
 
-        <div className="flex items-center gap-1.5">
-          <select
-            aria-label="Filter log level"
-            value={levelFilter}
-            onChange={(e) => setLevelFilter(e.target.value as any)}
-            className="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-200 focus:outline-none"
-          >
-            <option value="ALL">All</option>
-            <option value="INFO">Info</option>
-            <option value="WARNING">Warnings</option>
-            <option value="ERROR">Errors</option>
-          </select>
-
-          <button
-            type="button"
-            onClick={() => setPaused(!paused)}
-            title={paused ? "Resume stream" : "Pause stream"}
-            className="p-1.5 rounded text-slate-400 hover:text-slate-100 hover:bg-slate-800"
-          >
-            {paused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setLogs([])}
-            title="Clear logs"
-            className="p-1.5 rounded text-slate-400 hover:text-slate-100 hover:bg-slate-800"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close terminal logs"
-            className="p-1.5 rounded text-slate-400 hover:text-slate-100 hover:bg-slate-800"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-
-      <div className="flex-1 overflow-y-auto p-3 font-mono text-[11px] leading-relaxed space-y-1">
-        {filtered.length === 0 ? (
-          <div className="text-slate-500 text-center py-8">
-            Waiting for backend logs...
-          </div>
-        ) : (
-          filtered.map((entry, idx) => (
-            <div
-              key={`${entry.ts}-${idx}`}
-              className="flex items-start gap-2 break-words hover:bg-slate-900/70 px-1.5 py-0.5 rounded"
-            >
-              <span className="text-slate-500 shrink-0 tabular-nums">{entry.ts}</span>
-              <span className={`shrink-0 w-14 ${LEVEL_COLORS[entry.level] || "text-slate-300"}`}>
-                {entry.level}
-              </span>
-              <span className="text-slate-400 shrink-0 max-w-[110px] truncate" title={entry.logger}>
-                {entry.logger}
-              </span>
-              <span className="text-slate-200 whitespace-pre-wrap break-all flex-1">
-                {entry.message}
-              </span>
-            </div>
-          ))
-        )}
-        <div ref={bottomRef} />
-      </div>
-    </aside>
+              {filtered.length === 0 ? (
+                <EmptyState
+                  isCompact
+                  icon={<Terminal size={24} aria-hidden="true" />}
+                  title="Waiting for backend logs..."
+                />
+              ) : (
+                <VStack gap={1}>
+                  {filtered.map((entry, idx) => (
+                    <VStack key={`${entry.ts}-${idx}`} gap={0.5}>
+                      <HStack gap={2} vAlign="center" wrap="wrap">
+                        <Text type="supporting" hasTabularNumbers>
+                          {entry.ts}
+                        </Text>
+                        <Badge
+                          label={entry.level}
+                          variant={LEVEL_VARIANTS[entry.level] || "neutral"}
+                        />
+                        <Text type="supporting">{entry.logger}</Text>
+                      </HStack>
+                      <Text
+                        type="body"
+                        style={{
+                          whiteSpace: "pre-wrap",
+                          wordBreak: "break-word",
+                          fontFamily: "monospace",
+                        }}
+                      >
+                        {entry.message}
+                      </Text>
+                    </VStack>
+                  ))}
+                </VStack>
+              )}
+              <VStack ref={bottomRef} gap={0} padding={0} />
+            </VStack>
+          </LayoutContent>
+        }
+      />
+    </Drawer>
   );
 }

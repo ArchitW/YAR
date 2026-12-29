@@ -1,6 +1,16 @@
 import { useState, useEffect } from "react";
-import { X, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Workspace } from "../types";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
+import { HStack } from "@astryxdesign/core/HStack";
+import { VStack } from "@astryxdesign/core/VStack";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Divider } from "@astryxdesign/core/Divider";
 
 interface WorkspaceModalProps {
   mode: "create" | "edit";
@@ -24,6 +34,7 @@ export default function WorkspaceModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     if (mode === "edit" && activeWorkspace) {
@@ -34,9 +45,8 @@ export default function WorkspaceModal({
       setDescription("");
     }
     setError(null);
+    setConfirmDelete(false);
   }, [mode, activeWorkspace, isOpen]);
-
-  if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,12 +68,10 @@ export default function WorkspaceModal({
 
   const handleDelete = async () => {
     if (!activeWorkspace || !onDelete) return;
-    if (!window.confirm(`Are you sure you want to delete workspace "${activeWorkspace.name}"?`)) {
-      return;
-    }
     setIsDeleting(true);
     try {
       await onDelete(activeWorkspace.id);
+      setConfirmDelete(false);
       onClose();
     } catch (err: any) {
       setError(err.message || "Failed to delete workspace");
@@ -73,96 +81,128 @@ export default function WorkspaceModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm"
-    >
-      <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/50">
-          <h2 className="text-sm font-semibold text-slate-800">
-            {mode === "create" ? "Create New Workspace" : "Workspace Settings"}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close dialog"
-            className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200/60 transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600">
-              {error}
-            </div>
-          )}
-
-          <div>
-            <label htmlFor="ws-name" className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Workspace Name *
-            </label>
-            <input
-              id="ws-name"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Project Apollo, Financial Audits"
-              autoFocus
-              className="w-full px-3 py-2 bg-slate-50/50 border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
+    <>
+      <Dialog
+        isOpen={isOpen}
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
+        width={480}
+        padding={0}
+        purpose="form"
+      >
+        <Layout
+          header={
+            <DialogHeader
+              title={
+                mode === "create"
+                  ? "Create New Workspace"
+                  : "Workspace Settings"
+              }
+              onOpenChange={(open) => {
+                if (!open) onClose();
+              }}
             />
-          </div>
+          }
+          content={
+            <LayoutContent padding={4}>
+              <form onSubmit={handleSubmit}>
+                <VStack gap={4}>
+                  {error && (
+                    <Banner
+                      status="error"
+                      title={error}
+                      container="card"
+                    />
+                  )}
 
-          <div>
-            <label htmlFor="ws-desc" className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Description (optional)
-            </label>
-            <textarea
-              id="ws-desc"
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Notes on workspace scope and contents..."
-              className="w-full px-3 py-2 bg-slate-50/50 border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all resize-none"
-            />
-          </div>
+                  <TextInput
+                    label="Workspace Name"
+                    isRequired
+                    hasAutoFocus
+                    value={name}
+                    onChange={setName}
+                    placeholder="e.g. Project Apollo, Financial Audits"
+                  />
 
-          <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-            {mode === "edit" && onDelete && activeWorkspace ? (
-              <button
-                type="button"
-                onClick={handleDelete}
-                disabled={isDeleting || isSubmitting}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>{isDeleting ? "Deleting..." : "Delete Workspace"}</span>
-              </button>
-            ) : (
-              <div />
-            )}
+                  <TextArea
+                    label="Description"
+                    isOptional
+                    rows={3}
+                    value={description}
+                    onChange={setDescription}
+                    placeholder="Notes on workspace scope and contents..."
+                  />
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmitting || isDeleting}
-                className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition-colors disabled:opacity-50"
-              >
-                {isSubmitting ? "Saving..." : mode === "create" ? "Create Workspace" : "Save Changes"}
-              </button>
-            </div>
-          </div>
-        </form>
-      </div>
-    </div>
+                  <Divider />
+
+                  <HStack
+                    hAlign={
+                      mode === "edit" && onDelete && activeWorkspace
+                        ? "between"
+                        : "end"
+                    }
+                    vAlign="center"
+                    gap={2}
+                    wrap="wrap"
+                  >
+                    {mode === "edit" &&
+                    onDelete &&
+                    activeWorkspace ? (
+                      <Button
+                        label={isDeleting ? "Deleting..." : "Delete Workspace"}
+                        variant="destructive"
+                        size="sm"
+                        icon={<Trash2 size={14} />}
+                        isLoading={isDeleting}
+                        isDisabled={isSubmitting}
+                        onClick={() => setConfirmDelete(true)}
+                      />
+                    ) : null}
+
+                    <HStack gap={2}>
+                      <Button
+                        label="Cancel"
+                        variant="secondary"
+                        onClick={onClose}
+                      />
+                      <Button
+                        label={
+                          isSubmitting
+                            ? "Saving..."
+                            : mode === "create"
+                            ? "Create Workspace"
+                            : "Save Changes"
+                        }
+                        type="submit"
+                        variant="primary"
+                        isLoading={isSubmitting}
+                        isDisabled={isDeleting}
+                      />
+                    </HStack>
+                  </HStack>
+                </VStack>
+              </form>
+            </LayoutContent>
+          }
+        />
+      </Dialog>
+
+      <AlertDialog
+        isOpen={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title="Delete workspace?"
+        description={
+          activeWorkspace
+            ? `Are you sure you want to delete workspace "${activeWorkspace.name}"? This cannot be undone.`
+            : ""
+        }
+        actionLabel="Delete Workspace"
+        actionVariant="destructive"
+        cancelLabel="Cancel"
+        isActionLoading={isDeleting}
+        onAction={handleDelete}
+      />
+    </>
   );
 }
