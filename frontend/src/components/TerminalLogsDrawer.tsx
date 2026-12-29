@@ -9,6 +9,7 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Selector } from "@astryxdesign/core/Selector";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Divider } from "@astryxdesign/core/Divider";
 
 interface LogEntry {
   ts: string;
@@ -143,6 +144,12 @@ export default function TerminalLogsDrawer({
                   />
                 </HStack>
               </HStack>
+
+              <Text type="supporting" hasTabularNumbers>
+                {filtered.length} of {logs.length} events
+              </Text>
+
+              <Divider variant="subtle" />
 
               {filtered.length === 0 ? (
                 <EmptyState

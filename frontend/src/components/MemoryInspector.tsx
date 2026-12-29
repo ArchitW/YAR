@@ -6,6 +6,7 @@ import LivingDossierTab from "./LivingDossierTab";
 import MemoryStreamTab from "./MemoryStreamTab";
 import SleepDreamTab from "./SleepDreamTab";
 import { Drawer, DrawerHeader } from "@astryxdesign/core/Drawer";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { VStack } from "@astryxdesign/core/VStack";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -36,7 +37,12 @@ export default function MemoryInspector({
 
   const [isLoading, setIsLoading] = useState(false);
   const [isDreaming, setIsDreaming] = useState(false);
-  const [dreamResult, setDreamResult] = useState<string | null>(null);
+  const [dreamResult, setDreamResult] = useState<{
+    type: "success" | "warning" | "error";
+    message: string;
+  } | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [isDeletingNode, setIsDeletingNode] = useState(false);
 
   const [editingEntity, setEditingEntity] = useState<MemoryNodeItem | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -94,9 +100,15 @@ export default function MemoryInspector({
     }
   }, [isOpen, workspaceId, fetchDossier, fetchStream, fetchDreamStatus, streamFilter]);
 
-  // Right-to-Forget: Delete memory
-  const handleDeleteNode = async (nodeId: string) => {
-    if (!window.confirm("Enforce Right-to-Forget: Invalidate and purge this memory?")) return;
+  // Right-to-Forget: Delete memory (confirmed via AlertDialog)
+  const handleDeleteNode = (nodeId: string) => {
+    setPendingDeleteId(nodeId);
+  };
+
+  const confirmDeleteNode = async () => {
+    if (!pendingDeleteId) return;
+    const nodeId = pendingDeleteId;
+    setIsDeletingNode(true);
     try {
       const res = await fetch(`${apiBase}/memory/${nodeId}`, { method: "DELETE" });
       if (res.ok) {
@@ -106,6 +118,9 @@ export default function MemoryInspector({
       }
     } catch {
       // Ignored
+    } finally {
+      setIsDeletingNode(false);
+      setPendingDeleteId(null);
     }
   };
 
@@ -143,17 +158,24 @@ export default function MemoryInspector({
         const data = await res.json();
         const pruned = data.nrem?.pruned_count ?? 0;
         const dreams = data.rem?.dreams_created ?? 0;
-        setDreamResult(
-          `Cycle completed: Pruned ${pruned} low-salience nodes, created ${dreams} associative dreams.`
-        );
+        setDreamResult({
+          type: "success",
+          message: `Cycle completed: Pruned ${pruned} low-salience nodes, created ${dreams} associative dreams.`,
+        });
         fetchDossier();
         fetchStream(streamFilter);
         fetchDreamStatus();
       } else {
-        setDreamResult("Consolidation cycle completed with warnings.");
+        setDreamResult({
+          type: "warning",
+          message: "Consolidation cycle completed with warnings.",
+        });
       }
     } catch {
-      setDreamResult("Error running dream consolidation cycle.");
+      setDreamResult({
+        type: "error",
+        message: "Error running dream consolidation cycle.",
+      });
     } finally {
       setIsDreaming(false);
     }
@@ -212,7 +234,14 @@ export default function MemoryInspector({
                 </TabList>
 
                 {isLoading && (
-                  <HStack vAlign="center" hAlign="center" gap={2} padding={6}>
+                  <HStack
+                    vAlign="center"
+                    hAlign="center"
+                    gap={2}
+                    padding={6}
+                    aria-live="polite"
+                    aria-busy="true"
+                  >
                     <Spinner size="sm" aria-label="Loading cognitive memory" />
                     <Text type="supporting">
                       Loading cognitive memory state...
@@ -253,6 +282,20 @@ export default function MemoryInspector({
           }
         />
       </Drawer>
+
+      <AlertDialog
+        isOpen={!!pendingDeleteId}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingNode) setPendingDeleteId(null);
+        }}
+        title="Forget this memory?"
+        description="Enforce Right-to-Forget: this memory will be invalidated and purged. This cannot be undone."
+        actionLabel="Forget memory"
+        actionVariant="destructive"
+        cancelLabel="Cancel"
+        isActionLoading={isDeletingNode}
+        onAction={confirmDeleteNode}
+      />
 
       {/* Edit Entity Modal */}
       <EditEntityModal
