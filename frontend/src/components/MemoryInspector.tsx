@@ -20,6 +20,7 @@ interface MemoryInspectorProps {
   isOpen: boolean;
   onClose: () => void;
   apiBase: string;
+  isEmbedded?: boolean;
 }
 
 export default function MemoryInspector({
@@ -28,6 +29,7 @@ export default function MemoryInspector({
   isOpen,
   onClose,
   apiBase,
+  isEmbedded = false,
 }: MemoryInspectorProps) {
   const [activeTab, setActiveTab] = useState<"dossier" | "stream" | "dream">("dossier");
   const [dossierEntities, setDossierEntities] = useState<MemoryNodeItem[]>([]);
@@ -181,6 +183,121 @@ export default function MemoryInspector({
     }
   };
 
+  if (isEmbedded && !isOpen) return null;
+
+  const panelContent = (
+        <VStack gap={4}>
+          <TabList
+            value={activeTab}
+            onChange={(value) =>
+              setActiveTab(value as "dossier" | "stream" | "dream")
+            }
+            size="sm"
+            layout="fill"
+            hasDivider
+          >
+            <Tab
+              value="dossier"
+              label="Living Dossier"
+              icon={<Sparkles size={14} aria-hidden="true" />}
+            />
+            <Tab
+              value="stream"
+              label="Memory Stream"
+              icon={<Layers size={14} aria-hidden="true" />}
+            />
+            <Tab
+              value="dream"
+              label="Sleep & Dreaming"
+              icon={<Moon size={14} aria-hidden="true" />}
+            />
+          </TabList>
+
+          {isLoading && (
+            <HStack
+              vAlign="center"
+              hAlign="center"
+              gap={2}
+              padding={6}
+              aria-live="polite"
+              aria-busy="true"
+            >
+              <Spinner size="sm" aria-label="Loading cognitive memory" />
+              <Text type="supporting">
+                Loading cognitive memory state...
+              </Text>
+            </HStack>
+          )}
+
+          {!isLoading && activeTab === "dossier" && (
+            <LivingDossierTab
+              entities={dossierEntities}
+              onEdit={(entity) => {
+                setEditingEntity(entity);
+                setIsEditModalOpen(true);
+              }}
+              onDelete={handleDeleteNode}
+            />
+          )}
+
+          {!isLoading && activeTab === "stream" && (
+            <MemoryStreamTab
+              memories={streamMemories}
+              filter={streamFilter}
+              onFilterChange={setStreamFilter}
+              onDelete={handleDeleteNode}
+            />
+          )}
+
+          {!isLoading && activeTab === "dream" && (
+            <SleepDreamTab
+              dreamStatus={dreamStatus}
+              isDreaming={isDreaming}
+              dreamResult={dreamResult}
+              onRunDreamCycle={handleRunDreamCycle}
+            />
+          )}
+        </VStack>
+  );
+
+  const overlays = (
+    <>
+      <AlertDialog
+        isOpen={!!pendingDeleteId}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingNode) setPendingDeleteId(null);
+        }}
+        title="Forget this memory?"
+        description="Enforce Right-to-Forget: this memory will be invalidated and purged. This cannot be undone."
+        actionLabel="Forget memory"
+        actionVariant="destructive"
+        cancelLabel="Cancel"
+        isActionLoading={isDeletingNode}
+        onAction={confirmDeleteNode}
+      />
+
+      {/* Edit Entity Modal */}
+      <EditEntityModal
+        entity={editingEntity}
+        isOpen={isEditModalOpen}
+        onClose={() => {
+          setIsEditModalOpen(false);
+          setEditingEntity(null);
+        }}
+        onSave={handleSaveEntity}
+      />
+    </>
+  );
+
+  if (isEmbedded) {
+    return (
+      <>
+        {panelContent}
+        {overlays}
+      </>
+    );
+  }
+
   return (
     <>
       <Drawer
@@ -206,107 +323,12 @@ export default function MemoryInspector({
           }
           content={
             <LayoutContent padding={4} isScrollable>
-              <VStack gap={4}>
-                <TabList
-                  value={activeTab}
-                  onChange={(value) =>
-                    setActiveTab(value as "dossier" | "stream" | "dream")
-                  }
-                  size="sm"
-                  layout="fill"
-                  hasDivider
-                >
-                  <Tab
-                    value="dossier"
-                    label="Living Dossier"
-                    icon={<Sparkles size={14} aria-hidden="true" />}
-                  />
-                  <Tab
-                    value="stream"
-                    label="Memory Stream"
-                    icon={<Layers size={14} aria-hidden="true" />}
-                  />
-                  <Tab
-                    value="dream"
-                    label="Sleep & Dreaming"
-                    icon={<Moon size={14} aria-hidden="true" />}
-                  />
-                </TabList>
-
-                {isLoading && (
-                  <HStack
-                    vAlign="center"
-                    hAlign="center"
-                    gap={2}
-                    padding={6}
-                    aria-live="polite"
-                    aria-busy="true"
-                  >
-                    <Spinner size="sm" aria-label="Loading cognitive memory" />
-                    <Text type="supporting">
-                      Loading cognitive memory state...
-                    </Text>
-                  </HStack>
-                )}
-
-                {!isLoading && activeTab === "dossier" && (
-                  <LivingDossierTab
-                    entities={dossierEntities}
-                    onEdit={(entity) => {
-                      setEditingEntity(entity);
-                      setIsEditModalOpen(true);
-                    }}
-                    onDelete={handleDeleteNode}
-                  />
-                )}
-
-                {!isLoading && activeTab === "stream" && (
-                  <MemoryStreamTab
-                    memories={streamMemories}
-                    filter={streamFilter}
-                    onFilterChange={setStreamFilter}
-                    onDelete={handleDeleteNode}
-                  />
-                )}
-
-                {!isLoading && activeTab === "dream" && (
-                  <SleepDreamTab
-                    dreamStatus={dreamStatus}
-                    isDreaming={isDreaming}
-                    dreamResult={dreamResult}
-                    onRunDreamCycle={handleRunDreamCycle}
-                  />
-                )}
-              </VStack>
+              {panelContent}
             </LayoutContent>
           }
         />
       </Drawer>
-
-      <AlertDialog
-        isOpen={!!pendingDeleteId}
-        onOpenChange={(open) => {
-          if (!open && !isDeletingNode) setPendingDeleteId(null);
-        }}
-        title="Forget this memory?"
-        description="Enforce Right-to-Forget: this memory will be invalidated and purged. This cannot be undone."
-        actionLabel="Forget memory"
-        actionVariant="destructive"
-        cancelLabel="Cancel"
-        isActionLoading={isDeletingNode}
-        onAction={confirmDeleteNode}
-      />
-
-      {/* Edit Entity Modal */}
-      <EditEntityModal
-        entity={editingEntity}
-        isOpen={isEditModalOpen}
-        onClose={() => {
-          setIsEditModalOpen(false);
-          setEditingEntity(null);
-        }}
-        onSave={handleSaveEntity}
-      />
+      {overlays}
     </>
   );
 }
