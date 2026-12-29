@@ -9,7 +9,6 @@ import {
   EyeOff,
   Files,
   Globe,
-  Loader2,
   MessageSquare,
   Minus,
   MoreHorizontal,
@@ -19,7 +18,6 @@ import {
   Sparkles,
   Terminal,
   UploadCloud,
-  X,
 } from "lucide-react";
 import { Chat, Citation, DocumentItem, Message as ChatMessageData, Workspace } from "./types";
 import WorkspaceSelector from "./components/WorkspaceSelector";
@@ -54,6 +52,10 @@ import { Markdown } from "@astryxdesign/core/Markdown";
 import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Spinner } from "@astryxdesign/core/Spinner";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { Drawer, DrawerHeader } from "@astryxdesign/core/Drawer";
+import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import {
   ChatComposer,
   ChatLayout,
@@ -1209,72 +1211,74 @@ export default function App() {
 
       {/* In-chat Upload Modal (with optional Master KB indexing + hideable progress) */}
       {isUploadOpen && activeWorkspace && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
-            <div className="h-14 px-5 border-b flex items-center justify-between bg-slate-50/80 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <UploadCloud className="w-4 h-4 text-blue-600" />
-                <h2 className="font-semibold text-sm text-slate-800">Upload documents</h2>
-              </div>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => setUploadMinimized((v) => !v)}
-                  aria-label={uploadMinimized ? "Expand upload" : "Minimize upload"}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
-                >
-                  <Minus className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => setIsUploadOpen(false)}
-                  aria-label="Close upload"
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {uploadMinimized ? (
-              <div className="p-4 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
-                  <span>Indexing documents in the background…</span>
-                </div>
-                <button
-                  onClick={() => setUploadMinimized(false)}
-                  className="text-xs font-medium text-blue-600 hover:text-blue-700"
-                >
-                  Show progress
-                </button>
-              </div>
-            ) : (
-              <div className="flex-1 overflow-y-auto p-5 space-y-4">
-                <label className="flex items-start gap-2.5 text-xs cursor-pointer p-3 rounded-lg border border-slate-200 bg-slate-50/50">
-                  <input
-                    type="checkbox"
-                    checked={uploadToMaster}
-                    onChange={(e) => setUploadToMaster(e.target.checked)}
-                    className="mt-0.5 rounded border-slate-300 text-blue-600"
+        <Dialog
+          isOpen={isUploadOpen}
+          onOpenChange={(open) => {
+            if (!open) setIsUploadOpen(false);
+          }}
+          width={560}
+          padding={0}
+          purpose="form"
+        >
+          <Layout
+            header={
+              <DialogHeader
+                title="Upload documents"
+                startContent={<UploadCloud size={16} aria-hidden="true" />}
+                endContent={
+                  <IconButton
+                    label={
+                      uploadMinimized ? "Expand upload" : "Minimize upload"
+                    }
+                    icon={<Minus size={16} />}
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setUploadMinimized((v) => !v)}
                   />
-                  <div>
-                    <div className="font-medium text-slate-800">Also add to Master Knowledge Base</div>
-                    <div className="text-slate-500 mt-0.5">
-                      Make these documents searchable from every workspace, not just this one.
-                    </div>
-                  </div>
-                </label>
-
-                <DocumentDropzone
-                  workspaceId={activeWorkspace.id}
-                  indexToMaster={uploadToMaster}
-                  onUploadSuccess={() => {
-                    loadDocuments(activeWorkspace.id);
-                  }}
-                />
-              </div>
-            )}
-          </div>
-        </div>
+                }
+                onOpenChange={(open) => {
+                  if (!open) setIsUploadOpen(false);
+                }}
+              />
+            }
+            content={
+              <LayoutContent padding={4} isScrollable>
+                {uploadMinimized ? (
+                  <HStack hAlign="between" vAlign="center" gap={3}>
+                    <HStack gap={2} vAlign="center">
+                      <Spinner size="sm" aria-label="Indexing documents" />
+                      <Text type="supporting">
+                        Indexing documents in the background…
+                      </Text>
+                    </HStack>
+                    <AstryxButton
+                      label="Show progress"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setUploadMinimized(false)}
+                    />
+                  </HStack>
+                ) : (
+                  <VStack gap={4}>
+                    <CheckboxInput
+                      label="Also add to Master Knowledge Base"
+                      description="Make these documents searchable from every workspace, not just this one."
+                      value={uploadToMaster}
+                      onChange={setUploadToMaster}
+                    />
+                    <DocumentDropzone
+                      workspaceId={activeWorkspace.id}
+                      indexToMaster={uploadToMaster}
+                      onUploadSuccess={() => {
+                        loadDocuments(activeWorkspace.id);
+                      }}
+                    />
+                  </VStack>
+                )}
+              </LayoutContent>
+            }
+          />
+        </Dialog>
       )}
 
       {/* Memory & Living Dossier Side Panel */}
@@ -1289,46 +1293,51 @@ export default function App() {
       )}
 
       {/* Documents Drawer Side Panel */}
-      {isDocumentsOpen && activeWorkspace && (
-        <aside className="w-80 sm:w-96 border-l bg-white flex flex-col h-full shadow-lg z-20 animate-in slide-in-from-right-4 duration-150">
-          <div className="h-14 px-4 border-b flex items-center justify-between bg-slate-50/70">
-            <div className="flex items-center gap-2">
-              <Files className="w-4 h-4 text-blue-600" />
-              <h3 className="font-semibold text-sm text-slate-800">
-                Workspace Knowledge
-              </h3>
-            </div>
-            <button
-              onClick={() => setIsDocumentsOpen(false)}
-              aria-label="Close documents panel"
-              className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200/60"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-4 space-y-5">
-            {/* Upload Dropzone */}
-            <div>
-              <h4 className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">
-                Upload New Files
-              </h4>
-              <DocumentDropzone
-                workspaceId={activeWorkspace.id}
-                onUploadSuccess={() => loadDocuments(activeWorkspace.id)}
+      {activeWorkspace && (
+        <Drawer
+          isOpen={isDocumentsOpen}
+          onOpenChange={(open) => {
+            if (!open) setIsDocumentsOpen(false);
+          }}
+          label="Workspace Knowledge"
+          side="end"
+          width={400}
+          padding={0}
+        >
+          <Layout
+            header={
+              <DrawerHeader
+                title="Workspace Knowledge"
+                startContent={<Files size={16} aria-hidden="true" />}
+                onOpenChange={(open) => {
+                  if (!open) setIsDocumentsOpen(false);
+                }}
               />
-            </div>
-
-            {/* Document List */}
-            <DocumentList
-              documents={documents}
-              isLoading={isLoadingDocs}
-              onRefresh={() => loadDocuments(activeWorkspace.id)}
-              workspaceName={activeWorkspace.name}
-              apiBase={API_BASE}
-            />
-          </div>
-        </aside>
+            }
+            content={
+              <LayoutContent padding={4} isScrollable>
+                <VStack gap={5}>
+                  <VStack gap={2}>
+                    <Text type="supporting" weight="semibold">
+                      Upload New Files
+                    </Text>
+                    <DocumentDropzone
+                      workspaceId={activeWorkspace.id}
+                      onUploadSuccess={() => loadDocuments(activeWorkspace.id)}
+                    />
+                  </VStack>
+                  <DocumentList
+                    documents={documents}
+                    isLoading={isLoadingDocs}
+                    onRefresh={() => loadDocuments(activeWorkspace.id)}
+                    workspaceName={activeWorkspace.name}
+                    apiBase={API_BASE}
+                  />
+                </VStack>
+              </LayoutContent>
+            }
+          />
+        </Drawer>
       )}
 
       {/* Unified Full Settings — rendered at the /settings route */}

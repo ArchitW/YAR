@@ -3,20 +3,34 @@ import {
   FileText,
   RefreshCw,
   Eye,
-  X,
+  Trash2,
+  Save,
   CheckCircle,
   Clock,
   AlertTriangle,
-  Trash2,
-  Save,
-  Loader2,
-  CheckCircle2,
-  AlertCircle,
   Search,
-  ChevronLeft,
-  ChevronRight,
+  Circle,
 } from "lucide-react";
 import { DocumentItem } from "../types";
+import { VStack } from "@astryxdesign/core/VStack";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Text } from "@astryxdesign/core/Text";
+import { Button } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { Card } from "@astryxdesign/core/Card";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Badge } from "@astryxdesign/core/Badge";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { Spinner } from "@astryxdesign/core/Spinner";
+import { ScrollableArea } from "@astryxdesign/core/ScrollableArea";
+import { Pagination } from "@astryxdesign/core/Pagination";
 
 interface DocumentListProps {
   documents: DocumentItem[];
@@ -194,468 +208,383 @@ export default function DocumentList({
     return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
   };
 
-  const renderStatusBadge = (status: string) => {
-    switch (status) {
-      case "indexed":
-        return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-            <CheckCircle className="w-2.5 h-2.5 text-emerald-600" />
-            indexed
-          </span>
-        );
-      case "queued":
-        return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
-            <Clock className="w-2.5 h-2.5 text-amber-600" />
-            queued
-          </span>
-        );
-      case "error":
-      default:
-        return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-red-50 text-red-700 border border-red-200">
-            <AlertTriangle className="w-2.5 h-2.5 text-red-600" />
-            {status}
-          </span>
-        );
-    }
-  };
+  const statusVariant = (status: string): "success" | "warning" | "error" =>
+    status === "indexed" ? "success" : status === "queued" ? "warning" : "error";
+
+  const statusIcon = (status: string) =>
+    status === "indexed" ? (
+      <CheckCircle size={10} aria-hidden="true" />
+    ) : status === "queued" ? (
+      <Clock size={10} aria-hidden="true" />
+    ) : (
+      <AlertTriangle size={10} aria-hidden="true" />
+    );
 
   return (
-    <div className="w-full space-y-2.5">
-      <div className="flex items-center justify-between">
-        <h3 className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+    <VStack gap={3} width="100%">
+      {toast && (
+        <Banner
+          status={
+            toast.type === "success"
+              ? "success"
+              : toast.type === "error"
+              ? "error"
+              : "info"
+          }
+          title={toast.message}
+          isDismissable
+          dismissLabel="Dismiss notification"
+          onDismiss={() => setToast(null)}
+          container="card"
+        />
+      )}
+
+      <HStack hAlign="between" vAlign="center" gap={2}>
+        <Text type="supporting" weight="semibold">
           Workspace Documents ({documents.length})
-        </h3>
-        <button
-          type="button"
+        </Text>
+        <IconButton
+          label="Refresh document list"
+          icon={<RefreshCw size={14} />}
+          variant="ghost"
+          size="sm"
+          isLoading={isLoading}
+          tooltip="Refresh document list"
           onClick={onRefresh}
-          disabled={isLoading}
-          aria-label="Refresh document list"
-          className="p-1 text-slate-400 hover:text-slate-700 rounded-md hover:bg-slate-100 transition-colors disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
-        </button>
-      </div>
+        />
+      </HStack>
 
       {documents.length === 0 ? (
-        <div className="text-center py-6 px-4 bg-slate-50 border border-dashed border-slate-200 rounded-xl">
-          <FileText className="w-6 h-6 text-slate-300 mx-auto mb-1.5" />
-          <p className="text-xs font-medium text-slate-600">No documents indexed yet</p>
-          <p className="text-[11px] text-slate-400 mt-0.5">
-            Drop files above to index into "{workspaceName}".
-          </p>
-        </div>
+        <EmptyState
+          isCompact
+          icon={<FileText size={24} aria-hidden="true" />}
+          title="No documents indexed yet"
+          description={`Drop files above to index into "${workspaceName}".`}
+        />
       ) : (
         <>
-          {/* Search bar */}
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search documents by name…"
-              aria-label="Search documents"
-              className="w-full pl-8 pr-8 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 placeholder:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+          <TextInput
+            label="Search documents"
+            isLabelHidden
+            size="sm"
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search documents by name…"
+            startIcon={<Search size={14} aria-hidden="true" />}
+            hasClear
+            width="100%"
+          />
 
           {filtered.length === 0 ? (
-            <div className="text-center py-6 px-4 bg-slate-50 border border-dashed border-slate-200 rounded-xl">
-              <Search className="w-5 h-5 text-slate-300 mx-auto mb-1.5" />
-              <p className="text-xs font-medium text-slate-600">No matches for “{searchQuery}”</p>
-            </div>
+            <EmptyState
+              isCompact
+              icon={<Search size={20} aria-hidden="true" />}
+              title={`No matches for “${searchQuery}”`}
+            />
           ) : (
-            <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden bg-white shadow-sm">
-              {paged.map((doc) => (
-                <div
-                  key={doc.id}
-                  className="flex items-center justify-between p-2.5 hover:bg-slate-50 transition-colors"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                    <div className="w-7 h-7 rounded bg-blue-50 flex items-center justify-center text-blue-600 shrink-0">
-                      <FileText className="w-3.5 h-3.5" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-slate-800 truncate">{doc.name}</p>
-                      <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
-                        <span>{formatBytes(doc.size_bytes)}</span>
-                        {doc.file_type && <span>• {doc.file_type}</span>}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {renderStatusBadge(doc.status)}
-                    {apiBase && (
-                      <button
-                        type="button"
-                        onClick={() => startReindex(doc)}
-                        aria-label={`Reindex ${doc.name}`}
-                        title="Reindex document"
-                        className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                    {doc.content && (
-                      <button
-                        type="button"
-                        onClick={() => openPreview(doc)}
-                        aria-label={`Preview extracted text for ${doc.name}`}
-                        title={canEdit ? "View & edit extracted text" : "Preview extracted text"}
-                        className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                    {onDelete && (
-                      <button
-                        type="button"
-                        onClick={() => setPendingDelete(doc)}
-                        aria-label={`Delete ${doc.name}`}
-                        title="Delete document"
-                        className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+            <Card padding={0}>
+              <List density="compact" hasDividers edge="flush">
+                {paged.map((doc) => (
+                  <ListItem
+                    key={doc.id}
+                    label={doc.name}
+                    description={`${formatBytes(doc.size_bytes)}${
+                      doc.file_type ? ` • ${doc.file_type}` : ""
+                    }`}
+                    startContent={<FileText size={16} aria-hidden="true" />}
+                    endContent={
+                      <HStack gap={1} vAlign="center">
+                        <Badge
+                          label={doc.status}
+                          variant={statusVariant(doc.status)}
+                          icon={statusIcon(doc.status)}
+                        />
+                        {apiBase && (
+                          <IconButton
+                            label={`Reindex ${doc.name}`}
+                            icon={<RefreshCw size={14} />}
+                            variant="ghost"
+                            size="sm"
+                            tooltip="Reindex document"
+                            onClick={() => startReindex(doc)}
+                          />
+                        )}
+                        {doc.content && (
+                          <IconButton
+                            label={`Preview extracted text for ${doc.name}`}
+                            icon={<Eye size={14} />}
+                            variant="ghost"
+                            size="sm"
+                            tooltip={
+                              canEdit
+                                ? "View & edit extracted text"
+                                : "Preview extracted text"
+                            }
+                            onClick={() => openPreview(doc)}
+                          />
+                        )}
+                        {onDelete && (
+                          <IconButton
+                            label={`Delete ${doc.name}`}
+                            icon={<Trash2 size={14} />}
+                            variant="ghost"
+                            size="sm"
+                            tooltip="Delete document"
+                            onClick={() => setPendingDelete(doc)}
+                          />
+                        )}
+                      </HStack>
+                    }
+                  />
+                ))}
+              </List>
+            </Card>
           )}
 
-          {/* Pagination */}
           {filtered.length > PAGE_SIZE && (
-            <div className="flex items-center justify-between pt-0.5">
-              <span className="text-[11px] text-slate-400">
-                {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length}
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  disabled={page <= 1}
-                  aria-label="Previous page"
-                  className="p-1 rounded-md border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </button>
-                <span className="text-[11px] font-mono text-slate-500 px-1">
-                  {page} / {totalPages}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={page >= totalPages}
-                  aria-label="Next page"
-                  className="p-1 rounded-md border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
+            <HStack
+              hAlign="between"
+              vAlign="center"
+              gap={2}
+              wrap="wrap"
+            >
+              <Text type="supporting" hasTabularNumbers>
+                {(page - 1) * PAGE_SIZE + 1}–
+                {Math.min(page * PAGE_SIZE, filtered.length)} of{" "}
+                {filtered.length}
+              </Text>
+              <Pagination
+                page={page}
+                totalItems={filtered.length}
+                pageSize={PAGE_SIZE}
+                onChange={setCurrentPage}
+                size="sm"
+                variant="compact"
+                label="Document pages"
+              />
+            </HStack>
           )}
         </>
       )}
 
-      {selectedDoc && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-3xl h-[85vh] max-h-[92vh] flex flex-col bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in duration-150">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/50 shrink-0">
-              <div className="min-w-0 pr-4">
-                <h3 className="text-xs font-semibold text-slate-800 truncate">
-                  {canEdit ? "Edit extracted text" : "Extracted Preview"}: {selectedDoc.name}
-                </h3>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Status: {selectedDoc.status} • Size: {formatBytes(selectedDoc.size_bytes)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedDoc(null)}
-                aria-label="Close preview"
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200/60 transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {actionFeedback && (
-              <div
-                role={actionFeedback.type === "error" ? "alert" : "status"}
-                className={`mx-5 mt-4 p-2.5 rounded-lg text-[11px] flex items-start gap-2 border ${
-                  actionFeedback.type === "success"
-                    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                    : "bg-rose-50 text-rose-800 border-rose-200"
-                }`}
-              >
-                {actionFeedback.type === "success" ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-600" />
-                ) : (
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-600" />
-                )}
-                <span className="leading-snug">{actionFeedback.message}</span>
-              </div>
-            )}
-
-            {canEdit ? (
-              <textarea
-                value={editContent}
-                onChange={(e) => setEditContent(e.target.value)}
-                spellCheck={false}
-                aria-label="Extracted document text"
-                className="flex-1 m-5 p-3 overflow-y-auto font-mono text-xs text-slate-700 leading-relaxed bg-slate-50/50 border border-slate-200 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/70 resize-none"
-              />
-            ) : (
-              <div className="flex-1 p-5 overflow-y-auto font-mono text-xs text-slate-700 whitespace-pre-wrap leading-relaxed select-text bg-slate-50/50">
-                {selectedDoc.content || "No extracted content available."}
-              </div>
-            )}
-
-            <div className="px-5 py-3 border-t border-slate-100 bg-white flex items-center justify-end gap-2">
-              {canEdit && (
-                <>
-                  <button
-                    type="button"
-                    onClick={handleReindex}
-                    disabled={reindexing || saving}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-                  >
-                    {reindexing ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <RefreshCw className="w-3.5 h-3.5" />
-                    )}
-                    <span>{reindexing ? "Reindexing…" : "Reindex"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSave}
-                    disabled={saving || reindexing}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
-                  >
-                    {saving ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Save className="w-3.5 h-3.5" />
-                    )}
-                    <span>Save</span>
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={() => setSelectedDoc(null)}
-                className="px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {reindexDoc && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="reindex-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="px-5 pt-5 pb-4">
-              <div className="flex items-start gap-3">
-                <span
-                  className={`inline-flex h-9 w-9 items-center justify-center rounded-full shrink-0 ${
-                    reindexStatus === "success"
-                      ? "bg-emerald-50 text-emerald-600"
-                      : reindexStatus === "error"
-                      ? "bg-rose-50 text-rose-600"
-                      : "bg-blue-50 text-blue-600"
-                  }`}
-                >
-                  {reindexStatus === "running" ? (
-                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                  ) : reindexStatus === "success" ? (
-                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4" aria-hidden="true" />
-                  )}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h3 id="reindex-title" className="text-sm font-semibold text-slate-900">
-                    {reindexStatus === "running"
-                      ? "Reindexing document"
-                      : reindexStatus === "success"
-                      ? "Reindex complete"
-                      : "Reindex failed"}
-                  </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5 truncate">{reindexDoc.name}</p>
-                </div>
-                {reindexStatus !== "running" && (
-                  <button
-                    type="button"
-                    onClick={() => setReindexDoc(null)}
-                    aria-label="Close"
-                    className="p-1 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-
-              {reindexStatus === "running" ? (
-                <div className="mt-4 space-y-2">
-                  <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-500"
-                      style={{ width: `${((reindexStage + 1) / REINDEX_STAGES.length) * 100}%` }}
-                    />
-                  </div>
-                  <ul className="space-y-1.5">
-                    {REINDEX_STAGES.map((stage, i) => {
-                      const done = i < reindexStage;
-                      const active = i === reindexStage;
-                      return (
-                        <li key={stage} className="flex items-center gap-2 text-[11px]">
-                          {done ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
-                          ) : active ? (
-                            <Loader2 className="w-3.5 h-3.5 text-blue-600 animate-spin shrink-0" aria-hidden="true" />
-                          ) : (
-                            <span className="w-3.5 h-3.5 rounded-full border border-slate-300 inline-block shrink-0" />
-                          )}
-                          <span
-                            className={
-                              done
-                                ? "text-slate-700"
-                                : active
-                                ? "text-blue-700 font-medium"
-                                : "text-slate-400"
-                            }
-                          >
-                            {stage}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ) : reindexStatus === "success" ? (
-                <p className="mt-4 text-xs text-emerald-700">
-                  Rebuilt {reindexChunks ?? 0} chunk{reindexChunks === 1 ? "" : "s"} for search.
-                </p>
-              ) : (
-                <p className="mt-4 text-xs text-rose-700 break-words">{reindexError}</p>
-              )}
-            </div>
-            {reindexStatus !== "running" && (
-              <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/60 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setReindexDoc(null)}
-                  className="px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
-                >
-                  Close
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {pendingDelete && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="confirm-delete-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="p-5">
-              <div className="flex items-start gap-3">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-rose-50 text-rose-600 shrink-0">
-                  <Trash2 className="w-4 h-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <h3 id="confirm-delete-title" className="text-sm font-semibold text-slate-900">
-                    Delete document?
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1 leading-snug break-words">
-                    “{pendingDelete.name}” will be permanently removed along with its indexed vectors. This cannot be
-                    undone.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/60 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setPendingDelete(null)}
-                className="px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const doc = pendingDelete;
-                  if (doc) confirmDelete(doc);
+      <Dialog
+        isOpen={!!selectedDoc}
+        onOpenChange={(open) => {
+          if (!open) setSelectedDoc(null);
+        }}
+        width={800}
+        padding={0}
+        purpose="info"
+      >
+        <Layout
+          header={
+            selectedDoc ? (
+              <DialogHeader
+                title={`${
+                  canEdit ? "Edit extracted text" : "Extracted Preview"
+                }: ${selectedDoc.name}`}
+                subtitle={`Status: ${selectedDoc.status} • Size: ${formatBytes(
+                  selectedDoc.size_bytes
+                )}`}
+                onOpenChange={(open) => {
+                  if (!open) setSelectedDoc(null);
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg bg-rose-600 text-white hover:bg-rose-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/70"
-              >
-                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Delete</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {toast && (
-        <div
-          role={toast.type === "error" ? "alert" : "status"}
-          aria-live={toast.type === "error" ? "assertive" : "polite"}
-          className={`fixed bottom-6 right-6 z-[60] max-w-sm flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs shadow-lg ${
-            toast.type === "success"
-              ? "bg-white text-emerald-800 border-emerald-200"
-              : toast.type === "error"
-              ? "bg-white text-rose-800 border-rose-200"
-              : "bg-white text-slate-700 border-slate-200"
-          }`}
-        >
-          {toast.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" aria-hidden="true" />
-          ) : toast.type === "error" ? (
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" aria-hidden="true" />
-          ) : (
-            <Loader2 className="w-4 h-4 shrink-0 mt-0.5 text-blue-600 animate-spin" aria-hidden="true" />
-          )}
-          <span className="break-words leading-snug">{toast.message}</span>
-          <button
-            onClick={() => setToast(null)}
-            aria-label="Dismiss notification"
-            className="ml-1 text-slate-400 hover:text-slate-600"
-          >
-            <X className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      )}
-    </div>
+              />
+            ) : undefined
+          }
+          content={
+            <LayoutContent padding={4} isScrollable>
+              <VStack gap={3}>
+                {actionFeedback && (
+                  <Banner
+                    status={
+                      actionFeedback.type === "success"
+                        ? "success"
+                        : "error"
+                    }
+                    title={actionFeedback.message}
+                    container="card"
+                  />
+                )}
+
+                {selectedDoc &&
+                  (canEdit ? (
+                    <TextArea
+                      label="Extracted document text"
+                      isLabelHidden
+                      hasSpellCheck={false}
+                      value={editContent}
+                      onChange={setEditContent}
+                      rows={14}
+                      width="100%"
+                    />
+                  ) : (
+                    <ScrollableArea
+                      label="Extracted document preview"
+                      height={420}
+                      axis="block"
+                      padding={3}
+                    >
+                      <Text type="body" style={{ whiteSpace: "pre-wrap" }}>
+                        {selectedDoc.content ||
+                          "No extracted content available."}
+                      </Text>
+                    </ScrollableArea>
+                  ))}
+
+                <HStack gap={2} hAlign="end" wrap="wrap">
+                  {canEdit && (
+                    <>
+                      <Button
+                        label={reindexing ? "Reindexing…" : "Reindex"}
+                        variant="secondary"
+                        icon={<RefreshCw size={14} />}
+                        isLoading={reindexing}
+                        isDisabled={saving}
+                        onClick={handleReindex}
+                      />
+                      <Button
+                        label="Save"
+                        variant="primary"
+                        icon={<Save size={14} />}
+                        isLoading={saving}
+                        isDisabled={reindexing}
+                        onClick={handleSave}
+                      />
+                    </>
+                  )}
+                  <Button
+                    label="Close"
+                    variant="secondary"
+                    onClick={() => setSelectedDoc(null)}
+                  />
+                </HStack>
+              </VStack>
+            </LayoutContent>
+          }
+        />
+      </Dialog>
+
+      <Dialog
+        isOpen={!!reindexDoc}
+        onOpenChange={(open) => {
+          if (!open && reindexStatus !== "running") setReindexDoc(null);
+        }}
+        width={440}
+        padding={0}
+        purpose={reindexStatus === "running" ? "required" : "info"}
+      >
+        <Layout
+          header={
+            reindexDoc ? (
+              <DialogHeader
+                title={
+                  reindexStatus === "running"
+                    ? "Reindexing document"
+                    : reindexStatus === "success"
+                    ? "Reindex complete"
+                    : "Reindex failed"
+                }
+                subtitle={reindexDoc.name}
+                onOpenChange={
+                  reindexStatus !== "running"
+                    ? (open) => {
+                        if (!open) setReindexDoc(null);
+                      }
+                    : undefined
+                }
+              />
+            ) : undefined
+          }
+          content={
+            <LayoutContent padding={4} isScrollable>
+              <VStack gap={3}>
+                {reindexStatus === "running" ? (
+                  <>
+                    <ProgressBar
+                      label="Reindex progress"
+                      isLabelHidden
+                      value={reindexStage + 1}
+                      max={REINDEX_STAGES.length}
+                    />
+                    <List density="compact">
+                      {REINDEX_STAGES.map((stage, i) => {
+                        const done = i < reindexStage;
+                        const active = i === reindexStage;
+                        return (
+                          <ListItem
+                            key={stage}
+                            label={stage}
+                            startContent={
+                              done ? (
+                                <CheckCircle
+                                  size={14}
+                                  aria-hidden="true"
+                                />
+                              ) : active ? (
+                                <Spinner
+                                  size="sm"
+                                  aria-label="Reindexing stage"
+                                />
+                              ) : (
+                                <Circle size={14} aria-hidden="true" />
+                              )
+                            }
+                          />
+                        );
+                      })}
+                    </List>
+                  </>
+                ) : reindexStatus === "success" ? (
+                  <Banner
+                    status="success"
+                    title={`Rebuilt ${reindexChunks ?? 0} chunk${
+                      reindexChunks === 1 ? "" : "s"
+                    } for search.`}
+                    container="card"
+                  />
+                ) : (
+                  <Banner
+                    status="error"
+                    title={reindexError || "Reindex failed"}
+                    container="card"
+                  />
+                )}
+
+                {reindexStatus !== "running" && (
+                  <HStack hAlign="end">
+                    <Button
+                      label="Close"
+                      variant="secondary"
+                      onClick={() => setReindexDoc(null)}
+                    />
+                  </HStack>
+                )}
+              </VStack>
+            </LayoutContent>
+          }
+        />
+      </Dialog>
+
+      <AlertDialog
+        isOpen={!!pendingDelete}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title="Delete document?"
+        description={
+          pendingDelete
+            ? `“${pendingDelete.name}” will be permanently removed along with its indexed vectors. This cannot be undone.`
+            : ""
+        }
+        actionLabel="Delete"
+        actionVariant="destructive"
+        cancelLabel="Cancel"
+        onAction={() => {
+          const doc = pendingDelete;
+          if (doc) confirmDelete(doc);
+        }}
+      />
+    </VStack>
   );
 }
